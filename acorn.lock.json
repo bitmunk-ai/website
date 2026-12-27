@@ -1,0 +1,14 @@
+{
+  "bm_json": {
+    "version": "0.1.1",
+    "path": "https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/bm_json-v0.1.1#subdir=packages/bm_json",
+    "sha256_merkle": "3c100a24476eec531c0a3883d6a0d5d97c6921baa9aea8ae55ff727811f67d58",
+    "allow_uses": []
+  },
+  "bm_web_kit": {
+    "version": "0.5.1",
+    "path": "https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/bm_web_kit-v0.5.1#subdir=packages/bm_web_kit",
+    "sha256_merkle": "8452fcb2b5db9d93f35456caaed816de18de3f21f35e76ae3ba80bc616df1730",
+    "allow_uses": ["cache", "crypto", "fs", "secret.expose"]
+  }
+}

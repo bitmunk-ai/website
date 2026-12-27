@@ -1,0 +1,171 @@
+module site.router uses { io, env, crypto, rand, secret.expose, ai.decide, ai.answer }
+
+@intent("Load server HMAC signing key from BITMUNK_SIGNING_KEY or dev fallback wrapped in Secret")
+fn rt_get_signing_key() -> Secret<Str> {
+    match env.get("BITMUNK_SIGNING_KEY") {
+        .Some(v) => {
+            if v.trim() != "" { return Secret.new(v); }
+        },
+        .None => {},
+    }
+    return Secret.new("bitmunk-site-local-signing-key");
+}
+
+@intent("Build live runtime provenance JSON proving execution in native Bitmunk")
+fn rt_build_runtime_json() -> Str {
+    let req_id = Str.from_uuid(Uuid.v4());
+    let proof_str = Str.from_decimal(19.99d * 1.08d);
+    let digest = crypto.sha256_hex(Bytes.from_str("bitmunk.ai|" + req_id + "|" + proof_str));
+    return bm_json.encode.json_object([
+        bm_json.encode.json_kv_bool("ok", true),
+        bm_json.encode.json_kv_str("engine", "Bitmunk 0.6.0"),
+        bm_json.encode.json_kv_str("container_mode", "FROM scratch (bmdock)"),
+        bm_json.encode.json_kv_str("request_id", req_id),
+        bm_json.encode.json_kv_str("request_sha256", digest),
+        bm_json.encode.json_kv_str("decimal_proof", proof_str),
+        bm_json.encode.json_kv_bool("live_ai_available", self.triage_demo.has_live_ai_key()),
+        bm_json.encode.json_kv_raw("capabilities", bm_json.encode.csv_to_json_array("io,env,net,crypto,rand,secret.expose,ai.decide,ai.answer")),
+    ]);
+}
+
+@intent("Serve gate analyzer results as HTML fragment or JSON")
+fn rt_handle_check(raw_path: Str, body: Untrusted<Str>) -> HttpResponse {
+    let rep = self.gate_analyzer.evaluate_bitmunk_source(body);
+    let status = if rep.ok { 200 } else { 422 };
+    if bm_web_kit.url.query_param(raw_path, "format") == "html" {
+        return bm_web_kit.http.http_response(status, "text/html; charset=utf-8", self.page_workbench.render_gate_report_html(rep));
+    }
+    return bm_web_kit.http.http_response(status, "application/json; charset=utf-8", rep.json);
+}
+
+@intent("Serve AI triage demo results as HTML fragment or JSON")
+fn rt_handle_triage(raw_path: Str, body: Untrusted<Str>) -> HttpResponse {
+    let rep = self.triage_demo.evaluate_triage_demo(body, rt_get_signing_key());
+    let status = if rep.ok { 200 } else { 422 };
+    if bm_web_kit.url.query_param(raw_path, "format") == "html" {
+        return bm_web_kit.http.http_response(status, "text/html; charset=utf-8", self.page_workbench.render_triage_report_html(rep));
+    }
+    return bm_web_kit.http.http_response(status, "application/json; charset=utf-8", rep.json);
+}
+
+@intent("Serve filtered Acorn package list as HTML fragment or JSON")
+fn rt_handle_pkg_list(raw_path: Str) -> HttpResponse {
+    let q = bm_web_kit.url.query_param(raw_path, "q");
+    let cap = bm_web_kit.url.query_param(raw_path, "cap");
+    let ai_free = bm_web_kit.url.query_bool(raw_path, "ai_free");
+    if bm_web_kit.url.query_param(raw_path, "format") == "html" {
+        let sel_raw = bm_web_kit.url.query_param(raw_path, "selected");
+        let sel = if sel_raw == "" { "bmdock" } else { sel_raw };
+        let pkgs = self.acorn_catalog.filter_acorn_packages(q, cap, ai_free);
+        return bm_web_kit.http.respond_html(self.page_workbench.render_pkg_list_html(pkgs, sel), "no-store");
+    }
+    return bm_web_kit.http.http_response(200, "application/json; charset=utf-8", self.acorn_catalog.search_packages_json(q, cap, ai_free));
+}
+
+@intent("Serve single Acorn package detail as HTML fragment or JSON")
+fn rt_handle_pkg_detail(raw_path: Str) -> HttpResponse {
+    let name = bm_web_kit.url.query_param(raw_path, "name");
+    if bm_web_kit.url.query_param(raw_path, "format") == "html" {
+        return match self.acorn_catalog.find_acorn_package(name) {
+            .Some(pkg) => bm_web_kit.http.respond_html(self.page_workbench.render_pkg_detail_html(pkg, self.acorn_catalog.pkg_merkle(pkg)), "no-store"),
+            .None => bm_web_kit.http.http_response(404, "text/html; charset=utf-8", "<div class=\"result-banner err\">Package not found</div>"),
+        };
+    }
+    return match self.acorn_catalog.package_detail_json(name) {
+        .Ok(payload) => bm_web_kit.http.http_response(200, "application/json; charset=utf-8", payload),
+        .Err(err) => bm_web_kit.http.http_response(404, "application/json; charset=utf-8", bm_json.encode.json_error("E_PACKAGE_NOT_FOUND", err)),
+    };
+}
+
+@intent("Serve Acorn policy and Merkle verification as HTML fragment or JSON")
+fn rt_handle_verify(raw_path: Str, body: Untrusted<Str>) -> HttpResponse {
+    let rep = self.acorn_catalog.evaluate_policy_verify(body);
+    let status = if rep.ok { 200 } else { 422 };
+    if bm_web_kit.url.query_param(raw_path, "format") == "html" {
+        return bm_web_kit.http.http_response(status, "text/html; charset=utf-8", self.page_workbench.render_policy_verify_html(rep));
+    }
+    return bm_web_kit.http.http_response(status, "application/json; charset=utf-8", rep.json);
+}
+
+@intent("Dispatch every HTTP request for bitmunk.ai across HTML, llms.txt, assets, and API routes")
+pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
+    let path = bm_web_kit.url.strip_query(req.path);
+    let is_get = bm_web_kit.http.is_get_or_head(req.method);
+    if req.method == "OPTIONS" || (is_get && path == "/favicon.ico") {
+        return bm_web_kit.http.respond_no_content();
+    }
+    if is_get && (path == "/" || path == "/index.html") {
+        return bm_web_kit.http.respond_html(self.page_html.render_index_html(), "public, max-age=60, s-maxage=600");
+    }
+    if is_get && path == "/llms.txt" {
+        return bm_web_kit.http.respond_text(self.page_html.render_site_llms_txt(), "public, max-age=300, s-maxage=3600");
+    }
+    if is_get && path == "/styles.css" {
+        return bm_web_kit.http.respond_css(self.styles_base.styles_base_css() + self.styles_sections.styles_sections_css() + self.styles_interactive.styles_interactive_css());
+    }
+    if is_get && path == "/app.js" {
+        return bm_web_kit.http.respond_js(self.client_js.client_core_js());
+    }
+    if is_get && (path == "/healthz" || path == "/health") {
+        let health = bm_json.encode.json_object([bm_json.encode.json_kv_str("status", "ok"), bm_json.encode.json_kv_str("engine", "Bitmunk 0.6.0"), bm_json.encode.json_kv_bool("scratch_ready", true)]);
+        return bm_web_kit.http.http_response(200, "application/json; charset=utf-8", health);
+    }
+    if req.method == "GET" && path == "/api/runtime" {
+        return bm_web_kit.http.http_response(200, "application/json; charset=utf-8", rt_build_runtime_json());
+    }
+    if req.method == "POST" && path == "/api/demo/check" { return rt_handle_check(req.path, req.body); }
+    if req.method == "POST" && path == "/api/demo/triage" { return rt_handle_triage(req.path, req.body); }
+    if req.method == "GET" && path == "/api/acorn/packages" { return rt_handle_pkg_list(req.path); }
+    if req.method == "GET" && path == "/api/acorn/package" { return rt_handle_pkg_detail(req.path); }
+    if req.method == "POST" && path == "/api/acorn/verify" { return rt_handle_verify(req.path, req.body); }
+    return bm_web_kit.http.http_response(404, "application/json; charset=utf-8", bm_json.encode.json_error("E_NOT_FOUND", "route not found"));
+}
+
+test "router serves html, llms.txt, assets, runtime, JSON APIs, HTML fragments, and 404" {
+    let idx = handle_http_request(bm_web_kit.http.http_test_req("GET", "/", ""));
+    assert(idx.body.contains("<!DOCTYPE html>"));
+    assert(idx.body.contains("id=\"benchmarks\""));
+    assert_eq(idx.headers.get("cache-control").unwrap_or(""), "public, max-age=60, s-maxage=600");
+    let llms = handle_http_request(bm_web_kit.http.http_test_req("GET", "/llms.txt", ""));
+    assert_eq(llms.status, 200);
+    assert_eq(llms.headers.get("content-type").unwrap_or(""), "text/plain; charset=utf-8");
+    assert(llms.body.contains("943,410"));
+    let css = handle_http_request(bm_web_kit.http.http_test_req("GET", "/styles.css", ""));
+    assert(css.headers.get("content-type").unwrap_or("").contains("text/css"));
+    let js = handle_http_request(bm_web_kit.http.http_test_req("GET", "/app.js", ""));
+    assert(js.headers.get("content-type").unwrap_or("").contains("application/javascript"));
+    assert(js.body.contains("window.bmFetchHtml"));
+    let health = handle_http_request(bm_web_kit.http.http_test_req("GET", "/health", ""));
+    assert(health.status == 200 && health.body.contains("scratch_ready") && health.body.contains("\"engine\":\"Bitmunk 0.6.0\""));
+    assert(handle_http_request(bm_web_kit.http.http_test_req("GET", "/healthz", "")).body.contains("scratch_ready"));
+    let rt = handle_http_request(bm_web_kit.http.http_test_req("GET", "/api/runtime", ""));
+    assert(rt.body.contains("21.5892") && rt.body.contains("\"engine\":\"Bitmunk 0.6.0\"") && rt.headers.get("cache-control").unwrap_or("") == "no-store");
+    assert_eq(handle_http_request(bm_web_kit.http.http_test_req("OPTIONS", "/api/demo/triage", "")).status, 204);
+    assert_eq(handle_http_request(bm_web_kit.http.http_test_req("GET", "/favicon.ico", "")).status, 204);
+    assert_eq(handle_http_request(bm_web_kit.http.http_test_req("HEAD", "/styles.css", "")).status, 200);
+
+    let tr_body = "{\"customer_name\":\"Bob\",\"customer_email\":\"bob@example.com\",\"subject\":\"Invoice\",\"message\":\"Need refund\",\"amount\":\"50.00\",\"mode\":\"sandbox\"}";
+    assert(handle_http_request(bm_web_kit.http.http_test_req("POST", "/api/demo/triage", tr_body)).body.contains("\"queue\":\"billing\""));
+    let tr_html = handle_http_request(bm_web_kit.http.http_test_req("POST", "/api/demo/triage?format=html", tr_body));
+    assert(tr_html.headers.get("content-type").unwrap_or("").contains("text/html") && tr_html.body.contains("billing"));
+
+    let ck_body = "{\"code\":\"module a uses {}\\npub fn f() -> Int { return 1; }\\ntest \\\"f\\\" { assert_eq(f(), 1); }\"}";
+    assert(handle_http_request(bm_web_kit.http.http_test_req("POST", "/api/demo/check", ck_body)).body.contains("\"passed\":true"));
+    assert(handle_http_request(bm_web_kit.http.http_test_req("POST", "/api/demo/check?format=html", ck_body)).headers.get("content-type").unwrap_or("").contains("text/html"));
+
+    let pkgs = handle_http_request(bm_web_kit.http.http_test_req("GET", "/api/acorn/packages?q=bm_json&cap=all&ai_free=1", ""));
+    assert(pkgs.body.contains("bm_json"));
+    let pkgs_html = handle_http_request(bm_web_kit.http.http_test_req("GET", "/api/acorn/packages?format=html&q=bmdock&selected=bmdock", ""));
+    assert(pkgs_html.headers.get("content-type").unwrap_or("").contains("text/html") && pkgs_html.body.contains("pkg-item"));
+
+    assert(handle_http_request(bm_web_kit.http.http_test_req("GET", "/api/acorn/package?name=bmdock", "")).body.contains("build_oci_bundle"));
+    assert(handle_http_request(bm_web_kit.http.http_test_req("GET", "/api/acorn/package?format=html&name=bmdock", "")).body.contains("btn-verify-pkg"));
+    assert_eq(handle_http_request(bm_web_kit.http.http_test_req("GET", "/api/acorn/package?name=does_not_exist", "")).status, 404);
+    assert(handle_http_request(bm_web_kit.http.http_test_req("GET", "/api/acorn/package?format=html&name=does_not_exist", "")).body.contains("Package not found"));
+
+    let ver_body = "{\"package_name\":\"bm_web_kit\",\"allow_uses\":\"cache,crypto,fs,secret.expose\",\"lock_hash\":\"\"}";
+    assert(handle_http_request(bm_web_kit.http.http_test_req("POST", "/api/acorn/verify", ver_body)).body.contains("\"verified\":true"));
+    assert(handle_http_request(bm_web_kit.http.http_test_req("POST", "/api/acorn/verify?format=html", ver_body)).headers.get("content-type").unwrap_or("").contains("text/html"));
+    let miss = handle_http_request(bm_web_kit.http.http_test_req("GET", "/nope", ""));
+    assert(miss.status == 404 && miss.body.contains("E_NOT_FOUND"));
+}

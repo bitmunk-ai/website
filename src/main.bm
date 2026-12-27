@@ -1,0 +1,25 @@
+module main uses { io, env, net, crypto, secret.expose, ai.decide, ai.answer }
+
+@intent("Start the native Bitmunk HTTP server for bitmunk.ai")
+pub fn main() -> Int {
+    let host = bm_web_kit.http.resolve_host_opt(env.get("HOST"), "0.0.0.0");
+    let port = bm_web_kit.http.resolve_port_opt(env.get("PORT"), 8080);
+    println("bitmunk.ai listening on http://" + host + ":" + Str.from_int(port));
+    let res = http.serve(host, port, self.router.handle_http_request);
+    return match res {
+        .Ok(_) => 0,
+        .Err(msg) => {
+            eprintln("server error: " + msg);
+            yield 1;
+        },
+    };
+}
+
+test "main uses bm_web_kit host and port resolvers safely" {
+    assert_eq(bm_web_kit.http.resolve_host_opt(env.get("BITMUNK_UNSET_HOST_TEST"), "0.0.0.0"), "0.0.0.0");
+    assert_eq(bm_web_kit.http.resolve_host_opt(.Some("  127.0.0.1 "), "0.0.0.0"), "127.0.0.1");
+    let port = bm_web_kit.http.resolve_port_opt(env.get("BITMUNK_UNSET_PORT_TEST"), 8080);
+    assert_eq(port, 8080);
+    assert(bm_web_kit.http.resolve_port_opt(.Some("9091"), 8080) == 9091);
+    assert(bm_web_kit.http.resolve_port_opt(.Some("99999"), 8080) == 8080);
+}

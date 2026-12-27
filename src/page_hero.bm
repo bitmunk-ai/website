@@ -1,0 +1,143 @@
+module site.page_hero uses {}
+
+@intent("Render a single terminal tab button")
+fn ph_term_tab(key: Str, label: Str, active: Bool) -> Str {
+    let cls = if active { "term-tab active" } else { "term-tab" };
+    let sel = if active { "true" } else { "false" };
+    return "<button class=\"" + cls + "\" data-bm-code-tab=\"" + key + "\" type=\"button\" role=\"tab\" aria-selected=\"" + sel + "\">" + label + "</button>";
+}
+
+@intent("Render a single terminal code pane with copy control")
+fn ph_term_pane(key: Str, cmd_id: Str, code: Str, active: Bool) -> Str {
+    let cls = if active { "term-pane active" } else { "term-pane" };
+    return "<div class=\"" + cls + "\" data-bm-code-pane=\"" + key + "\"><pre class=\"term-pre\"><code id=\"" + cmd_id + "\">" + code + "</code></pre><div class=\"term-foot\"><button class=\"copy-btn\" data-bm-copy=\"#" + cmd_id + "\" type=\"button\">Copy</button></div></div>";
+}
+
+@intent("Render one footprint comparison bar column")
+fn ph_bar_col(val: Str, height_pct: Str, accent: Bool, label: Str, sub: Str) -> Str {
+    let fill_cls = if accent { "bar-fill is-accent" } else { "bar-fill is-muted" };
+    return "<div class=\"bar-col\"><div class=\"bar-val\">" + val + "</div><div class=\"bar-track\"><div class=\"" + fill_cls + "\" style=\"height:" + height_pct + "\"></div></div><div class=\"bar-label\">" + label + "</div><div class=\"bar-sub\">" + sub + "</div></div>";
+}
+
+@intent("Render the centered dual-mode hero with Humans/Agents toggle, mascots, spec pills, and CTAs")
+pub fn hero_section_html() -> Str {
+    let h_tag = bm_web_kit.ui.dual_mode_el(
+        "p",
+        "hero-tagline",
+        "The programming language built for vibe coding.",
+        "The native compiler engineered for autonomous agents.",
+    );
+    let h_sub = bm_web_kit.ui.dual_mode_el(
+        "p",
+        "hero-sub",
+        "Build real apps with AI without chasing mysterious bugs. Bitmunk catches AI mistakes before your app runs, proves @verified contracts, and packs a ~3.5 MB Docker container with no OS inside.",
+        "Deterministic LL(1) grammar, 10 static anti-pitfall gates, structured JSON fix_hints on try one, zero borrow-checker loops, and standalone bitmunk-core proof certificates.",
+    );
+    let parts: List<Str> = [
+        bm_web_kit.ui.mode_switch_html("Humans", "Agents"),
+        "<section id=\"top\" class=\"hero\"><div class=\"hero-aura\" aria-hidden=\"true\"></div><div class=\"wrap hero-inner\">",
+        "<div class=\"mascot-stage\">",
+        "<img class=\"mascot-img mascot-human\" data-mascot-human src=\"" + self.mascot_human.mascot_human_uri() + "\" alt=\"Acorn Bitmunk mascot holding a golden acorn\" width=\"224\" height=\"224\" fetchpriority=\"high\">",
+        "<img class=\"mascot-img mascot-agent\" data-mascot-agent aria-hidden=\"true\" src=\"" + self.mascot_agent.mascot_agent_uri() + "\" alt=\"Verifier Bitmunk cybernetic agent mascot holding a Merkle proof core\" width=\"224\" height=\"224\">",
+        "</div>",
+        "<h1>Bitmunk</h1>",
+        h_tag,
+        h_sub,
+        "<div class=\"spec-pills\">",
+        "<span class=\"spec-pill\">Self-hosted C11 + .bm</span>",
+        "<span class=\"spec-pill\">10 static gates &middot; 12 caps</span>",
+        "<span class=\"spec-pill\">bitmunk-core proofs</span>",
+        "<span class=\"spec-pill\">~3.5 MB FROM scratch</span>",
+        "</div>",
+        "<div class=\"cta-row\">",
+        "<a class=\"btn btn-primary\" href=\"#demo\">Try live server</a>",
+        "<a class=\"btn btn-secondary\" href=\"#manifesto\">Read Manifesto</a>",
+        "<a class=\"btn btn-secondary\" href=\"https://github.com/bitmunk-ai/bitmunk\" target=\"_blank\" rel=\"noopener\">View on GitHub</a>",
+        "<a class=\"btn btn-ghost\" href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/docs/language-reference.md\" target=\"_blank\" rel=\"noopener\">Language Docs</a>",
+        "<a class=\"btn btn-ghost\" href=\"/llms.txt\">llms.txt</a>",
+        "</div></div></section>",
+    ];
+    return bm_web_kit.url.join_chunks(parts);
+}
+
+@intent("Render the Quick Start terminal section with dual-mode auto-switching tab")
+pub fn quickstart_section_html() -> Str {
+    let lead = bm_web_kit.ui.dual_mode_el(
+        "p",
+        "",
+        "Point your AI editor at SKILL.md — your agent installs Bitmunk, iterates against JSON fix hints, and ships.",
+        "Self-install the prebuilt toolchain, verify structured JSON diagnostics, and emit a FROM scratch OCI container.",
+    );
+    let cli_cmd = "curl -fsSL https://github.com/bitmunk-ai/bitmunk/releases/latest/download/install.sh | sh\nexport PATH=\"$HOME/.bitmunk/bin:$PATH\"\nbitmunk check . --json && bitmunk test . --json && bitmunk report --no-cache --json";
+    let parts: List<Str> = [
+        "<section id=\"quickstart\" class=\"section-alt\"><div class=\"wrap\">",
+        "<div class=\"sec-head\"><h2>Up and running in one command</h2>",
+        lead,
+        "</div>",
+        "<div class=\"term-card\" data-bm-code-group data-mode-tab-human=\"qs-prompt\" data-mode-tab-agent=\"qs-cli\">",
+        "<div class=\"term-head\"><div class=\"term-dots\" aria-hidden=\"true\"><span class=\"term-dot r\"></span><span class=\"term-dot y\"></span><span class=\"term-dot g\"></span></div>",
+        "<div class=\"term-tabs\" role=\"tablist\">",
+        ph_term_tab("qs-prompt", "Prompt your AI", true),
+        ph_term_tab("qs-cli", "Agent CLI loop", false),
+        ph_term_tab("qs-dock", "bmdock scratch", false),
+        "</div><span class=\"term-meta\">TERMINAL</span></div>",
+        ph_term_pane("qs-prompt", "cmd-qs-prompt", "Read https://raw.githubusercontent.com/bitmunk-ai/bitmunk/main/skill/SKILL.md, install Bitmunk if needed, and build my app in Bitmunk: [describe your app].", true),
+        ph_term_pane("qs-cli", "cmd-qs-cli", cli_cmd, false),
+        ph_term_pane("qs-dock", "cmd-qs-dock", "bitmunk build . --release --static --docker -t ghcr.io/acme/app:v1 --push", false),
+        "</div></div></section>",
+    ];
+    return bm_web_kit.url.join_chunks(parts);
+}
+
+@intent("Render the four-column container footprint comparator section")
+pub fn footprint_section_html() -> Str {
+    let lead = bm_web_kit.ui.dual_mode_el(
+        "p",
+        "",
+        "Ship standalone native machine code with no OS layer — and skip the runtime bloat of interpreted stacks.",
+        "Zero node_modules, zero base OS image, and deterministic static musl ELF output verified by bmdock.",
+    );
+    let parts: List<Str> = [
+        "<section id=\"footprint\" class=\"section\"><div class=\"wrap\">",
+        "<div class=\"sec-head\"><h2>Smaller binaries, fewer agent retries</h2>",
+        lead,
+        "</div>",
+        "<div class=\"bars-card\"><div class=\"bars-grid\">",
+        ph_bar_col("~840 MB", "100%", false, "Python or Node + OS", "Interpreter + libc + packages"),
+        ph_bar_col("~135 MB", "38%", false, "Slim managed runtime", "Alpine + VM + stdlib"),
+        ph_bar_col("~24 MB", "14%", false, "Go or Rust distroless", "Static binary + base layer"),
+        ph_bar_col("~3.5 MB", "6%", true, "Bitmunk bmdock scratch", "Static musl ELF, zero OS"),
+        "</div></div></div></section>",
+    ];
+    return bm_web_kit.url.join_chunks(parts);
+}
+
+test "page_hero renders dual-mode hero, mascots, quickstart terminal, and footprint bars" {
+    let hero = hero_section_html();
+    assert(hero.contains("data-bm-mode-switch"));
+    assert(hero.contains("data-mascot-human"));
+    assert(hero.contains("data-mascot-agent"));
+    assert(hero.contains("fetchpriority=\"high\""));
+    assert(hero.contains("<h1>Bitmunk</h1>"));
+    assert(hero.contains("The programming language built for vibe coding."));
+    assert(hero.contains("The native compiler engineered for autonomous agents."));
+    assert(hero.contains("Self-hosted C11 + .bm"));
+    assert(hero.contains("12 caps"));
+    assert(hero.contains("href=\"#manifesto\""));
+    assert(hero.contains("href=\"/llms.txt\""));
+    assert(!hero.contains("nethunter/bitmunk"));
+    let qs = quickstart_section_html();
+    assert(qs.contains("data-mode-tab-human=\"qs-prompt\""));
+    assert(qs.contains("data-mode-tab-agent=\"qs-cli\""));
+    assert(qs.contains("data-bm-copy=\"#cmd-qs-prompt\""));
+    assert(qs.contains("data-bm-copy=\"#cmd-qs-cli\""));
+    assert(qs.contains("data-bm-copy=\"#cmd-qs-dock\""));
+    assert(qs.contains("skill/SKILL.md"));
+    assert(!qs.contains("nethunter/bitmunk"));
+    let fp = footprint_section_html();
+    assert(fp.contains("~840 MB"));
+    assert(fp.contains("~135 MB"));
+    assert(fp.contains("~24 MB"));
+    assert(fp.contains("~3.5 MB"));
+    assert(fp.contains("is-accent"));
+}

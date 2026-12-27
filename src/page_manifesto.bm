@@ -1,0 +1,57 @@
+module site.page_manifesto uses {}
+
+@intent("Render a single Manifesto value contrast card pairing the preferred principle over its alternative")
+fn pm_value_card(preferred: Str, over_label: Str, detail: Str) -> Str {
+    return "<article class=\"manifesto-card\"><h3>" + preferred + "</h3><p class=\"manifesto-over\">over " + over_label + "</p><p class=\"manifesto-detail\">" + detail + "</p></article>";
+}
+
+@intent("Render The Bitmunk Manifesto section with semantic quote, six value contrasts, and MANIFESTO.md link")
+pub fn manifesto_section_html() -> Str {
+    let lead = bm_web_kit.ui.dual_mode_el(
+        "p",
+        "",
+        "For the era when humans direct and machines write. Generation is abundant — the hard problem is trusting, bounding, and evolving code that no human typed line by line.",
+        "The engineering contract for autonomous code generation: mechanical trust over review, one canonical form over expressive variety, and zero reward-hacking when a gate or proof fails.",
+    );
+    let manifesto_url = "https://github.com/bitmunk-ai/bitmunk/blob/main/MANIFESTO.md";
+    let parts: List<Str> = [
+        "<section id=\"manifesto\" class=\"section\"><div class=\"wrap\">",
+        "<div class=\"sec-head\"><h2>The Bitmunk Manifesto</h2>",
+        lead,
+        "</div>",
+        "<figure class=\"manifesto-figure\">",
+        "<blockquote class=\"manifesto-quote\" cite=\"" + manifesto_url + "\">",
+        "<p>&ldquo;Discipline does not scale to autonomous agents. &lsquo;Just be careful&rsquo; is not an engineering strategy. &lsquo;Just write a better prompt&rsquo; is not a safety guarantee. We believe the language itself must carry the weight of trust.&rdquo;</p>",
+        "</blockquote>",
+        "<figcaption class=\"manifesto-cap\">From <cite>The Bitmunk Manifesto</cite> &mdash; <a href=\"" + manifesto_url + "\" target=\"_blank\" rel=\"noopener\">Read full MANIFESTO.md on GitHub &rarr;</a></figcaption>",
+        "</figure>",
+        "<div class=\"manifesto-grid\">",
+        pm_value_card("Mechanical trust", "human review", "Close failure modes in the grammar and type checker so shortcuts cannot compile."),
+        pm_value_card("One canonical truth", "expressive variety", "One spelling for every concept eliminates guessing, implicit coercions, and syntax drift."),
+        pm_value_card("Boundaries that liberate", "freedom that rots", "Small files, acyclic DAG imports, and non-duplicated ASTs keep iteration 100 coherent."),
+        pm_value_card("Executable intent", "prose comments", "Comments rot; @intent attributes, contracts, and mandatory tests stay compiler-checked."),
+        pm_value_card("Honest separation of certainty and probability", "seamless magic", "Keep pure @verified logic deterministic and isolate Untrusted&lt;T&gt;, Secret&lt;T&gt;, and AI at typed borders."),
+        pm_value_card("Minimal, self-contained artifacts", "layered abstractions", "Self-hosted C11 compiler, pure-Bitmunk proof kernel, and zero-OS FROM scratch binaries."),
+        "</div></div></section>",
+    ];
+    return bm_web_kit.url.join_chunks(parts);
+}
+
+test "manifesto_section_html renders semantic quote, six value contrasts, dual-mode lead, and MANIFESTO.md link" {
+    let html = manifesto_section_html();
+    assert(html.contains("id=\"manifesto\""));
+    assert(html.contains("data-mode-human="));
+    assert(html.contains("data-mode-agent="));
+    assert(html.contains("<figure class=\"manifesto-figure\">"));
+    assert(html.contains("<blockquote class=\"manifesto-quote\" cite=\"https://github.com/bitmunk-ai/bitmunk/blob/main/MANIFESTO.md\">"));
+    assert(html.contains("<cite>The Bitmunk Manifesto</cite>"));
+    assert(html.contains("Mechanical trust"));
+    assert(html.contains("One canonical truth"));
+    assert(html.contains("Boundaries that liberate"));
+    assert(html.contains("Executable intent"));
+    assert(html.contains("Honest separation of certainty and probability"));
+    assert(html.contains("Minimal, self-contained artifacts"));
+    assert(html.contains("over human review"));
+    assert(html.contains("over layered abstractions"));
+    assert(!html.contains("nethunter/bitmunk"));
+}

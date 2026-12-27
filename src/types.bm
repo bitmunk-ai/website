@@ -1,0 +1,230 @@
+module site.types uses {}
+
+@desc("Non-empty customer email address containing an at-sign")
+pub type ContactEmail = Str where self.contains("@") && self.len() <= 254
+
+@desc("Support routing queue classified by decide<SupportQueue>")
+pub enum SupportQueue {
+    @desc("Billing inquiries, invoices, duplicate charges, and refunds")
+    Billing,
+    @desc("Technical bugs, API errors, outages, and troubleshooting")
+    Technical,
+    @desc("Security reports, prompt injections, and vulnerability disclosures")
+    Security,
+    @desc("Enterprise contracts, SLAs, procurement, and executive escalations")
+    Enterprise,
+}
+
+@intent("Validated inbound payload for the interactive AI operator triage demo")
+pub struct TriageRequest {
+    @desc("Customer display name (may contain untrusted HTML)")
+    pub customer_name: Str,
+    @desc("Verified customer email address")
+    pub customer_email: ContactEmail,
+    @desc("Short ticket subject line")
+    pub subject: Str,
+    @desc("Full customer message body")
+    pub message: Str,
+    @desc("Exact monetary amount in USD")
+    pub amount: Decimal,
+    @desc("Execution mode: sandbox or live")
+    pub mode: Str,
+} where self.customer_name != "" && self.customer_email.contains("@") && self.customer_email.len() <= 254 && self.subject != "" && self.message != "" && self.amount >= 0.00d
+
+@intent("Structured support reply returned by answer<DraftReply>")
+pub struct DraftReply {
+    @desc("Concise email subject line for the reply")
+    pub subject: Str,
+    @desc("Polite, actionable reply message body")
+    pub body: Str,
+} where self.subject != "" && self.body != ""
+
+@intent("Validated inbound payload for the 10-gate Bitmunk analyzer")
+pub struct CheckRequest {
+    @desc("Bitmunk source code to inspect")
+    pub code: Str,
+} where self.code != "" && self.code.len() <= 16000
+
+@intent("Validated inbound payload for Acorn policy and Merkle lock verification")
+pub struct VerifyRequest {
+    @desc("Target Acorn package name")
+    pub package_name: Str,
+    @desc("Comma-separated consumer allow_uses capabilities")
+    pub allow_uses: Str,
+    @desc("Expected SHA-256 Merkle lock hash")
+    pub lock_hash: Str,
+} where self.package_name != ""
+
+@desc("Metadata record for a package in the Acorn package explorer")
+pub struct AcornPkg {
+    pub name: Str,
+    pub version: Str,
+    pub summary: Str,
+    pub category: Str,
+    pub capabilities: Str,
+    pub deps: Str,
+    pub ai_profile: Str,
+    pub source_snippet: Str,
+    pub manifest_text: Str,
+    pub symbol_count: Int,
+    pub test_count: Int,
+    pub line_count: Int,
+    pub merkle_seed: Str,
+}
+
+@desc("Single structured compiler gate diagnostic emitted by the Bitmunk analyzer")
+pub struct GateDiag {
+    pub code: Str,
+    pub severity: Str,
+    pub line: Int,
+    pub message: Str,
+    pub invariant: Str,
+    pub fix_hint: Str,
+}
+
+@desc("Typed view-model report emitted by the 10-gate Bitmunk analyzer")
+pub struct GateReport {
+    pub ok: Bool,
+    pub passed: Bool,
+    pub line_count: Int,
+    pub fn_count: Int,
+    pub test_count: Int,
+    pub diags: List<GateDiag>,
+    pub detected_csv: Str,
+    pub error: Str,
+    pub json: Str,
+}
+
+@desc("Typed view-model report emitted by the interactive AI operator triage demo")
+pub struct TriageReport {
+    pub ok: Bool,
+    pub code: Str,
+    pub error: Str,
+    pub exec_mode: Str,
+    pub queue: Str,
+    pub urgency: Int,
+    pub confidence_pct: Int,
+    pub prob_billing: Int,
+    pub prob_technical: Int,
+    pub prob_security: Int,
+    pub prob_enterprise: Int,
+    pub escalated: Bool,
+    pub reason: Str,
+    pub reply_subject: Str,
+    pub reply_body: Str,
+    pub subtotal: Str,
+    pub tax_8pct: Str,
+    pub total: Str,
+    pub customer_name: Str,
+    pub subject: Str,
+    pub secret_log: Str,
+    pub hmac_sig: Str,
+    pub json: Str,
+}
+
+@desc("Typed view-model report emitted by Acorn policy and Merkle lock verification")
+pub struct PolicyVerifyReport {
+    pub ok: Bool,
+    pub verified: Bool,
+    pub code: Str,
+    pub error: Str,
+    pub missing_csv: Str,
+    pub json: Str,
+}
+
+@intent("Convert a SupportQueue variant to a lowercase JSON label")
+pub fn support_queue_label(q: SupportQueue) -> Str {
+    return match q {
+        .Billing => "billing",
+        .Technical => "technical",
+        .Security => "security",
+        .Enterprise => "enterprise",
+    };
+}
+
+test "types labels and typed report view-models" {
+    assert_eq(support_queue_label(.Billing), "billing");
+    assert_eq(support_queue_label(.Technical), "technical");
+    assert_eq(support_queue_label(.Security), "security");
+    assert_eq(support_queue_label(.Enterprise), "enterprise");
+    let diag = GateDiag {
+        code: "E_PROSE_COMMENT_BANNED",
+        severity: "error",
+        line: 3,
+        message: "Prose comment found.",
+        invariant: "Use @intent or @desc instead.",
+        fix_hint: "Remove the comment.",
+    };
+    let diags: List<GateDiag> = [diag];
+    let gate = GateReport {
+        ok: true,
+        passed: false,
+        line_count: 12,
+        fn_count: 2,
+        test_count: 1,
+        diags: diags,
+        detected_csv: "E_PROSE_COMMENT_BANNED",
+        error: "",
+        json: "{\"ok\":true}",
+    };
+    assert(gate.ok);
+    assert(!gate.passed);
+    assert_eq(gate.line_count, 12);
+    assert_eq(gate.fn_count, 2);
+    assert_eq(gate.test_count, 1);
+    assert_eq(gate.diags.len(), 1);
+    assert_eq(gate.diags[0].code, "E_PROSE_COMMENT_BANNED");
+    assert_eq(gate.detected_csv, "E_PROSE_COMMENT_BANNED");
+    assert_eq(gate.error, "");
+    assert_eq(gate.json, "{\"ok\":true}");
+
+    let triage = TriageReport {
+        ok: true,
+        code: "",
+        error: "",
+        exec_mode: "sandbox",
+        queue: "billing",
+        urgency: 4,
+        confidence_pct: 92,
+        prob_billing: 92,
+        prob_technical: 4,
+        prob_security: 2,
+        prob_enterprise: 2,
+        escalated: false,
+        reason: "duplicate charge",
+        reply_subject: "Re: Invoice",
+        reply_body: "Refund queued.",
+        subtotal: "100.00",
+        tax_8pct: "8.00",
+        total: "108.00",
+        customer_name: "Ada",
+        subject: "Duplicate charge",
+        secret_log: "[redacted]",
+        hmac_sig: "abc123",
+        json: "{\"queue\":\"billing\"}",
+    };
+    assert(triage.ok);
+    assert_eq(triage.exec_mode, "sandbox");
+    assert_eq(triage.queue, "billing");
+    assert_eq(triage.urgency, 4);
+    assert_eq(triage.confidence_pct, 92);
+    assert_eq(triage.prob_billing, 92);
+    assert(!triage.escalated);
+    assert_eq(triage.total, "108.00");
+    assert_eq(triage.secret_log, "[redacted]");
+    assert_eq(triage.hmac_sig, "abc123");
+
+    let verify = PolicyVerifyReport {
+        ok: true,
+        verified: false,
+        code: "E_DEP_CAPABILITY_VIOLATION",
+        error: "missing crypto",
+        missing_csv: "crypto",
+        json: "{\"verified\":false}",
+    };
+    assert(verify.ok);
+    assert(!verify.verified);
+    assert_eq(verify.code, "E_DEP_CAPABILITY_VIOLATION");
+    assert_eq(verify.missing_csv, "crypto");
+    assert_eq(verify.json, "{\"verified\":false}");
+}
