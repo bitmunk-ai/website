@@ -5,7 +5,7 @@ Official website and interactive compiler workbench for [Bitmunk](https://github
 ## Ecosystem Repositories
 
 - **Core compiler, Acorn CLI, verifier, `bmdock`:** [`bitmunk-ai/bitmunk`](https://github.com/bitmunk-ai/bitmunk)
-- **Official Acorn packages (`bm_json`, `bm_web_kit`, `bm_odm`, `bm_base64`, `bm_nb3`):** [`bitmunk-ai/acorns`](https://github.com/bitmunk-ai/acorns)
+- **Official Acorn packages & showcase examples:** [`bitmunk-ai/acorns`](https://github.com/bitmunk-ai/acorns)
 - **Acorn Registry (`acorns.bitmunk.ai`):** [`bitmunk-ai/registry`](https://github.com/bitmunk-ai/registry)
 - **Website (`bitmunk.ai`):** [`bitmunk-ai/website`](https://github.com/bitmunk-ai/website)
 
