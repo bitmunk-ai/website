@@ -18,7 +18,7 @@ fn rt_build_runtime_json() -> Str {
     let digest = crypto.sha256_hex(Bytes.from_str("bitmunk.ai|" + req_id + "|" + proof_str));
     return bm_json.encode.json_object([
         bm_json.encode.json_kv_bool("ok", true),
-        bm_json.encode.json_kv_str("engine", "Bitmunk 0.6.0"),
+        bm_json.encode.json_kv_str("engine", "Bitmunk 0.6.1"),
         bm_json.encode.json_kv_str("container_mode", "FROM scratch (bmdock)"),
         bm_json.encode.json_kv_str("request_id", req_id),
         bm_json.encode.json_kv_str("request_sha256", digest),
@@ -107,7 +107,7 @@ pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
         return bm_web_kit.http.respond_js(self.client_js.client_core_js());
     }
     if is_get && (path == "/healthz" || path == "/health") {
-        let health = bm_json.encode.json_object([bm_json.encode.json_kv_str("status", "ok"), bm_json.encode.json_kv_str("engine", "Bitmunk 0.6.0"), bm_json.encode.json_kv_bool("scratch_ready", true)]);
+        let health = bm_json.encode.json_object([bm_json.encode.json_kv_str("status", "ok"), bm_json.encode.json_kv_str("engine", "Bitmunk 0.6.1"), bm_json.encode.json_kv_bool("scratch_ready", true)]);
         return bm_web_kit.http.http_response(200, "application/json; charset=utf-8", health);
     }
     if req.method == "GET" && path == "/api/runtime" {
@@ -136,10 +136,10 @@ test "router serves html, llms.txt, assets, runtime, JSON APIs, HTML fragments, 
     assert(js.headers.get("content-type").unwrap_or("").contains("application/javascript"));
     assert(js.body.contains("window.bmFetchHtml"));
     let health = handle_http_request(bm_web_kit.http.http_test_req("GET", "/health", ""));
-    assert(health.status == 200 && health.body.contains("scratch_ready") && health.body.contains("\"engine\":\"Bitmunk 0.6.0\""));
+    assert(health.status == 200 && health.body.contains("scratch_ready") && health.body.contains("\"engine\":\"Bitmunk 0.6.1\""));
     assert(handle_http_request(bm_web_kit.http.http_test_req("GET", "/healthz", "")).body.contains("scratch_ready"));
     let rt = handle_http_request(bm_web_kit.http.http_test_req("GET", "/api/runtime", ""));
-    assert(rt.body.contains("21.5892") && rt.body.contains("\"engine\":\"Bitmunk 0.6.0\"") && rt.headers.get("cache-control").unwrap_or("") == "no-store");
+    assert(rt.body.contains("21.5892") && rt.body.contains("\"engine\":\"Bitmunk 0.6.1\"") && rt.headers.get("cache-control").unwrap_or("") == "no-store");
     assert_eq(handle_http_request(bm_web_kit.http.http_test_req("OPTIONS", "/api/demo/triage", "")).status, 204);
     assert_eq(handle_http_request(bm_web_kit.http.http_test_req("GET", "/favicon.ico", "")).status, 204);
     assert_eq(handle_http_request(bm_web_kit.http.http_test_req("HEAD", "/styles.css", "")).status, 200);

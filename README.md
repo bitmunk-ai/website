@@ -24,7 +24,7 @@ acorn test . --json
 
 - `GET /` — Dual-mode (Humans / Agents) landing page and interactive workbench
 - `GET /llms.txt` — Machine-readable index for coding agents
-- `GET /health` & `GET /healthz` — Liveness probe (`"engine":"Bitmunk 0.6.0"`)
+- `GET /health` & `GET /healthz` — Liveness probe (`"engine":"Bitmunk 0.6.1"`)
 - `GET /api/runtime` — Runtime provenance, Decimal proof, and capability summary
 - `POST /api/demo/check` — 10-gate static analyzer demo (JSON or `?format=html`)
 - `POST /api/demo/triage` — Validated AI triage demo (JSON or `?format=html`)

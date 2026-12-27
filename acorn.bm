@@ -1,6 +1,6 @@
 Package {
     name: "bitmunk_site",
-    version: "0.6.0",
+    version: "0.6.1",
     ai_profile: "",
     arch: Arch {
         max_file_lines: 500,
@@ -10,6 +10,6 @@ Package {
     },
     deps: [
         Dep { name: "bm_json", version: "0.1.1", allow_uses: [] },
-        Dep { name: "bm_web_kit", version: "0.5.1", allow_uses: ["cache", "crypto", "fs", "secret.expose"] },
+        Dep { name: "bm_web_kit", version: "0.6.0", allow_uses: ["cache", "crypto", "fs", "secret.expose"] },
     ],
 }

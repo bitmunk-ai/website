@@ -54,7 +54,7 @@ pub fn hero_section_html() -> Str {
         "<a class=\"btn btn-secondary\" href=\"#manifesto\">Read Manifesto</a>",
         "<a class=\"btn btn-secondary\" href=\"https://github.com/bitmunk-ai/bitmunk\" target=\"_blank\" rel=\"noopener\">View on GitHub</a>",
         "<a class=\"btn btn-ghost\" href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/docs/language-reference.md\" target=\"_blank\" rel=\"noopener\">Language Docs</a>",
-        "<a class=\"btn btn-ghost\" href=\"/llms.txt\">llms.txt</a>",
+        "<a class=\"btn btn-ghost\" data-mode-only=\"agent\" href=\"/llms.txt\">llms.txt</a>",
         "</div></div></section>",
     ];
     return bm_web_kit.url.join_chunks(parts);
@@ -124,7 +124,7 @@ test "page_hero renders dual-mode hero, mascots, quickstart terminal, and footpr
     assert(hero.contains("Self-hosted C11 + .bm"));
     assert(hero.contains("12 caps"));
     assert(hero.contains("href=\"#manifesto\""));
-    assert(hero.contains("href=\"/llms.txt\""));
+    assert(hero.contains("<a class=\"btn btn-ghost\" data-mode-only=\"agent\" href=\"/llms.txt\">llms.txt</a>"));
     assert(!hero.contains("nethunter/bitmunk"));
     let qs = quickstart_section_html();
     assert(qs.contains("data-mode-tab-human=\"qs-prompt\""));

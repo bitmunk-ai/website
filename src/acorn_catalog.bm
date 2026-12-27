@@ -107,10 +107,10 @@ fn ac_mk_real_pkg(
     };
 }
 
-@intent("Return core Bitmunk packages (v0.6.0 toolchain) and Acorn packages from github.com/bitmunk-ai/acorns")
+@intent("Return core Bitmunk packages (v0.6.1 toolchain) and Acorn packages from github.com/bitmunk-ai/acorns")
 fn ac_core_packages() -> List<self.types.AcornPkg> {
     let p1 = ac_mk_real_pkg(
-        "bitmunk", "0.6.0",
+        "bitmunk", "0.6.1",
         "Self-hosted modular Bitmunk compiler (C11 stage0 snapshot, zero Rust seed) with structural equality, generic Map/Set keys, http.serve closures, @verified proofs, and bitmunk report.",
         "core", "io,fs,env,crypto,proc", "", "none",
         "pub fn main() -> Int {\n    let opts = drv_parse_args(env.args());\n    return drv_execute(opts);\n}",
@@ -118,7 +118,7 @@ fn ac_core_packages() -> List<self.types.AcornPkg> {
         "b8718836fc08acb2301bf211b1e12f6784235a112bd3bb277912cb26294a2b77",
     );
     let p2 = ac_mk_real_pkg(
-        "bmdock", "0.6.0",
+        "bmdock", "0.6.1",
         "Daemonless FROM scratch OCI and Docker container compiler written purely in Bitmunk with 12-capability provenance.",
         "core", "io,fs,env,proc,crypto,net,secret.expose", "", "none",
         "let bundle = build_oci_bundle(app, elf_bytes, img_ref, \"65532:65532\", \"8080/tcp\", prov);",
@@ -126,8 +126,8 @@ fn ac_core_packages() -> List<self.types.AcornPkg> {
         "f41116ee18dd505916ced22c434e56ad40b200facb3be6bc458b2edc6fc053a8",
     );
     let p_ac = ac_mk_real_pkg(
-        "acorn", "0.6.0",
-        "Standalone SHA-256 Merkle hash-locked, capability-sandboxed package manager with GitHub/Git remote resolution.",
+        "acorn", "0.6.1",
+        "Standalone SHA-256 Merkle hash-locked, capability-sandboxed package manager with recursive GitHub/Git remote hydration.",
         "core", "io,fs,env,crypto,proc", "", "none",
         "let ok = cmd_verify(\".\", true);",
         92, 7, 1949,
@@ -142,12 +142,20 @@ fn ac_core_packages() -> List<self.types.AcornPkg> {
         "3c100a24476eec531c0a3883d6a0d5d97c6921baa9aea8ae55ff727811f67d58",
     );
     let p4 = ac_mk_real_pkg(
-        "bm_web_kit", "0.5.1",
-        "Declarative Bitmunk web framework (github.com/bitmunk-ai/acorns): Typed RPC, Secret<Str> auth, durable WAL store, UI components, @verified guards, HTML5/llms.txt builders, and arcade game helpers.",
+        "bm_web_kit", "0.6.0",
+        "Declarative Bitmunk web framework (github.com/bitmunk-ai/acorns): Typed RPC, Secret<Str> auth, durable WAL store, UI components, @verified guards, and HTML5/llms.txt builders.",
         "web", "cache,crypto,fs,secret.expose", "", "none",
         "pub fn greeting_template(name: Str) -> Interp {\n    return html\"<h1>Hello {escape_html(name)}</h1>\";\n}",
-        125, 13, 2262,
-        "8452fcb2b5db9d93f35456caaed816de18de3f21f35e76ae3ba80bc616df1730",
+        118, 12, 2110,
+        "fb5c5bc043451c7bf59bb980e94300d8f166b46c8388429ac52f23679671e9cd",
+    );
+    let p_game = ac_mk_real_pkg(
+        "bm_web_game", "0.1.0",
+        "Arcade game kit built on bm_web_kit (github.com/bitmunk-ai/acorns): deterministic PRNG, @verified grid/anti-cheat math, signed run tickets, ranked leaderboards, and Canvas HUD/D-pad UI.",
+        "game", "cache,crypto,fs,secret.expose", "bm_web_kit", "none",
+        "let s = bm_web_game.game.rng_next(bm_web_game.game.rng_seed_from_day(20261227), 100);",
+        18, 6, 360,
+        "12883af7361aab916af380bf0f541845f5e256445761d73f041447a26a258530",
     );
     let p_odm = ac_mk_real_pkg(
         "bm_odm", "0.2.0",
@@ -173,13 +181,13 @@ fn ac_core_packages() -> List<self.types.AcornPkg> {
         31, 4, 551,
         "5fff8206af50e6c213b66c72877bf2a03db0f76048462a738b68e24e3dfbc111",
     );
-    return [p1, p2, p_ac, p3, p4, p_odm, p_b64, p_nb3];
+    return [p1, p2, p_ac, p3, p4, p_game, p_odm, p_b64, p_nb3];
 }
 
 @intent("Return formal verification core and showcase reference example packages")
 fn ac_verification_packages() -> List<self.types.AcornPkg> {
     let p_core = ac_mk_real_pkg(
-        "bitmunk-core", "0.6.0",
+        "bitmunk-core", "0.6.1",
         "Standalone pure-Bitmunk .bmcert v1 proof certificate checker (core/verifier) with zero AI, net, or tokio deps.",
         "core", "io,fs,env", "", "none",
         "bitmunk-core check proof.bmcert --json\nbitmunk-core show proof.bmcert --symbol clamp_budget",
@@ -195,7 +203,7 @@ fn ac_verification_packages() -> List<self.types.AcornPkg> {
         "bf657f34439b195203b095876c2b256859bdb1b534a10f436982df6f23480348",
     );
     let p6 = ac_mk_real_pkg(
-        "ai_triage_engine", "0.6.0",
+        "ai_triage_engine", "0.6.1",
         "Concurrent support triage engine powered by decide<T>, Score<1,5>, and answer<DraftReply>.",
         "ai", "io,ai.decide,ai.answer", "", "cascade",
         "let batch = par {\n    route_dec: decide<Queue>(ctx, \"Which queue owns this ticket?\"),\n    urg_dec: decide<Score<1, 5>>(ctx, \"Urgency 1 to 5?\"),\n} timeout(10s);",
@@ -203,7 +211,7 @@ fn ac_verification_packages() -> List<self.types.AcornPkg> {
         "edd7639fb32a23ad2dce79b2c85681bb8a8b8fed2bbd500d57201155fba37c7a",
     );
     let p_ver = ac_mk_real_pkg(
-        "verified_triage_core", "0.6.0",
+        "verified_triage_core", "0.6.1",
         "Bundled example placing a @verified pure decision core behind a decide<Score<1, 5>> World boundary.",
         "ai", "io,ai.decide", "", "cascade",
         "@verified\npub fn clamp_budget(requested: Int, ceiling: Int) -> Int\n    requires(bounds) requested >= 0 && ceiling >= 0\n    ensures(non_neg) result >= 0\n{ if requested > ceiling { return ceiling; } return requested; }",
@@ -383,20 +391,23 @@ pub fn verify_policy_json(raw: Untrusted<Str>) -> Str {
 
 test "acorn catalog includes bm_json, filters, computes merkle, and verifies policy ceilings" {
     let all = search_packages_json("", "all", false);
-    assert(all.contains("\"matched\":18"));
+    assert(all.contains("\"matched\":19"));
     assert(all.contains("bm_json"));
     assert(all.contains("bm_base64"));
     assert(all.contains("bm_nb3"));
     assert(all.contains("bm_odm"));
+    assert(all.contains("bm_web_game"));
     assert(all.contains("\"acorn\""));
     assert(all.contains("bmdock"));
     assert(all.contains("bitmunk-core"));
     assert(all.contains("verified_triage_core"));
 
     let wk_opt = find_acorn_package("bm_web_kit");
-    assert(match wk_opt { .Some(p) => p.version == "0.5.1", .None => false });
+    assert(match wk_opt { .Some(p) => p.version == "0.6.0", .None => false });
+    let wg_opt = find_acorn_package("bm_web_game");
+    assert(match wg_opt { .Some(p) => p.version == "0.1.0" && p.deps == "bm_web_kit", .None => false });
     let bm_opt = find_acorn_package("bitmunk");
-    assert(match bm_opt { .Some(p) => p.version == "0.6.0", .None => false });
+    assert(match bm_opt { .Some(p) => p.version == "0.6.1", .None => false });
     let filtered = filter_acorn_packages("", "crypto", true);
     assert(filtered.len() >= 1);
     let crypto_only = search_packages_json("", "crypto", true);
@@ -417,7 +428,12 @@ test "acorn catalog includes bm_json, filters, computes merkle, and verifies pol
         .Some(p) => pkg_merkle(p),
         .None => "",
     };
-    assert_eq(expected, "8452fcb2b5db9d93f35456caaed816de18de3f21f35e76ae3ba80bc616df1730");
+    assert_eq(expected, "fb5c5bc043451c7bf59bb980e94300d8f166b46c8388429ac52f23679671e9cd");
+    let game_hash = match find_acorn_package("bm_web_game") {
+        .Some(p) => pkg_merkle(p),
+        .None => "",
+    };
+    assert_eq(game_hash, "12883af7361aab916af380bf0f541845f5e256445761d73f041447a26a258530");
     let ok_rep = evaluate_policy_verify(Untrusted.new("{\"package_name\":\"bm_web_kit\",\"allow_uses\":\"cache,crypto,fs,secret.expose\",\"lock_hash\":\"" + expected + "\"}"));
     assert(ok_rep.ok && ok_rep.verified && ok_rep.code == "OK");
     let cap_fail = evaluate_policy_verify(Untrusted.new("{\"package_name\":\"bm_web_kit\",\"allow_uses\":\"io\",\"lock_hash\":\"" + expected + "\"}"));
