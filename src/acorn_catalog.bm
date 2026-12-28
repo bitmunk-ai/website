@@ -111,7 +111,7 @@ fn ac_mk_real_pkg(
 fn ac_core_packages() -> List<self.types.AcornPkg> {
     let p1 = ac_mk_real_pkg(
         "bitmunk", "0.6.1",
-        "Self-hosted modular Bitmunk compiler (C11 stage0 snapshot, zero Rust seed) with structural equality, generic Map/Set keys, http.serve closures, @verified proofs, and bitmunk report.",
+        "Self-hosted modular Bitmunk compiler (self-emitted C11 stage0 snapshot) with structural equality, generic Map/Set keys, http.serve closures, @verified proofs, and bitmunk report.",
         "core", "io,fs,env,crypto,proc", "", "none",
         "pub fn main() -> Int {\n    let opts = drv_parse_args(env.args());\n    return drv_execute(opts);\n}",
         898, 60, 19809,

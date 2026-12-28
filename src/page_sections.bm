@@ -120,7 +120,7 @@ pub fn architecture_section_html() -> Str {
         "Bootstrap Stage 0 -&gt; Stage 1 -&gt; Stage 2 == Stage 3 deterministic fixed point with clean audit certificates and static musl ELF output.",
     );
     let trace = "$ make bootstrap &amp;&amp; bitmunk report --no-cache --json\n"
-        + "[stage 0 -> 1] compiled core/compiler from C11 core/stage0/bitmunk_stage0.c (zero Rust seed)\n"
+        + "[stage 0 -> 1] compiled core/compiler from self-emitted C11 core/stage0/bitmunk_stage0.c\n"
         + "[stage 1 -> 2] emitted native ELF bin/bitmunk\n"
         + "[stage 2 == 3] SHA-256 fixed point verified (byte-identical)\n\n"
         + "{\"ok\":true,\"trust\":{\"clean\":true,\"holes\":0,\"cached_certs\":0,\"core_kernel_present\":true}}\n\n"
