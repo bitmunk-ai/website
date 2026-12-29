@@ -1,5 +1,40 @@
 module site.page_html uses {}
 
+@intent("Render a single top navigation link with active state styling")
+fn pt_nav_link(href: Str, label: Str, active: Bool) -> Str {
+    let cls = if active { "nav-link active" } else { "nav-link" };
+    let aria = if active { " aria-current=\"page\"" } else { "" };
+    return "<a class=\"" + cls + "\" href=\"" + href + "\"" + aria + ">" + label + "</a>";
+}
+
+@intent("Render the shared sticky top navigation bar and floating Humans/Agents mode switch")
+fn pt_site_nav_html(active_route: Str) -> Str {
+    let parts: List<Str> = [
+        bm_web_kit.ui.mode_switch_html("Humans", "Agents"),
+        "<header class=\"site-nav\"><div class=\"wrap site-nav-inner\">",
+        "<a class=\"nav-brand\" href=\"/\"><span class=\"inline-mark\">" + self.brand_art.bitmunk_logo_svg() + "</span><span>Bitmunk</span></a>",
+        "<nav class=\"nav-links\" aria-label=\"Primary\">",
+        pt_nav_link("/", "Home", active_route == "/"),
+        pt_nav_link("/compare", "Compare", active_route == "/compare"),
+        pt_nav_link("/benchmarks", "Benchmarks", active_route == "/benchmarks"),
+        pt_nav_link("/under-the-hood", "Under the Hood", active_route == "/under-the-hood"),
+        "<a class=\"nav-link\" href=\"https://github.com/bitmunk-ai/bitmunk\" target=\"_blank\" rel=\"noopener\">GitHub</a>",
+        "</nav></div></header>",
+    ];
+    return bm_web_kit.url.join_chunks(parts);
+}
+
+@intent("Render a subpage intro header with breadcrumb link back to the homepage")
+fn pt_subpage_head_html(kicker: Str, title: Str, lead: Str) -> Str {
+    return bm_web_kit.url.join_chunks([
+        "<section class=\"subpage-head\"><div class=\"wrap\">",
+        "<div class=\"subpage-kicker\"><a href=\"/\">&larr; Bitmunk Home</a><span>&middot;</span><span>" + kicker + "</span></div>",
+        "<h1>" + title + "</h1>",
+        "<p>" + lead + "</p>",
+        "</div></section>",
+    ]);
+}
+
 @intent("Render the centered site footer with Bitmunk mark, live server provenance, and docs links")
 fn pt_footer_html() -> Str {
     let parts: List<Str> = [
@@ -7,13 +42,15 @@ fn pt_footer_html() -> Str {
         "<div class=\"footer-brand\"><span class=\"inline-mark\">" + self.brand_art.bitmunk_logo_svg() + "</span><strong>Bitmunk</strong></div>",
         "<div class=\"footer-meta\"><span id=\"footer-runtime\">Served live by Bitmunk.</span></div>",
         "<div class=\"footer-links\">",
+        "<a href=\"/\">Home</a>",
+        "<a href=\"/compare\">Compare</a>",
+        "<a href=\"/benchmarks\">Benchmarks</a>",
+        "<a href=\"/under-the-hood\">Under the Hood</a>",
         "<a href=\"https://github.com/bitmunk-ai/bitmunk\" target=\"_blank\" rel=\"noopener\">GitHub</a>",
         "<a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/MANIFESTO.md\" target=\"_blank\" rel=\"noopener\">Manifesto</a>",
         "<a href=\"https://acorns.bitmunk.ai\" target=\"_blank\" rel=\"noopener\">Acorn Registry</a>",
         "<a href=\"https://github.com/bitmunk-ai/bitmunk/releases\" target=\"_blank\" rel=\"noopener\">Releases</a>",
         "<a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/docs/language-reference.md\" target=\"_blank\" rel=\"noopener\">Language Docs</a>",
-        "<a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/docs/acorn-package-manager.md\" target=\"_blank\" rel=\"noopener\">Acorn Docs</a>",
-        "<a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/docs/ai-operators.md\" target=\"_blank\" rel=\"noopener\">AI Operators</a>",
         "<a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/docs/THREAT_MODEL.md\" target=\"_blank\" rel=\"noopener\">Threat Model</a>",
         "<a data-mode-only=\"agent\" href=\"/llms.txt\">llms.txt</a>",
         "</div></div></footer>",
@@ -21,41 +58,109 @@ fn pt_footer_html() -> Str {
     return bm_web_kit.url.join_chunks(parts);
 }
 
-@intent("Assemble the complete dual-mode bitmunk.ai HTML5 document")
-pub fn render_index_html() -> Str {
+@intent("Wrap page main content in the shared bitmunk.ai HTML5 document chrome")
+fn pt_render_doc(title: Str, description: Str, active_route: Str, main_html: Str) -> Str {
     let meta = bm_web_kit.ui.PageMeta {
-        title: "Bitmunk — The programming language built for vibe coding",
-        description: "Bitmunk is the self-hosted native programming language built for vibe coding and autonomous agents. Catch AI mistakes statically, prove @verified contracts, and ship ~3.5 MB FROM scratch containers.",
+        title: title,
+        description: description,
         favicon_uri: self.brand_art.bitmunk_favicon_uri(),
         fonts_url: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap",
-        css_path: "/styles.css",
-        js_path: "/app.js",
+        css_path: "/styles.css?v=0.7.0",
+        js_path: "/app.js?v=0.7.0",
         default_mode: "human",
     };
     let body = bm_web_kit.url.join_chunks([
+        pt_site_nav_html(active_route),
         "<main>",
-        self.page_hero.hero_section_html(),
-        self.page_hero.quickstart_section_html(),
-        self.page_manifesto.manifesto_section_html(),
-        self.page_hero.footprint_section_html(),
-        self.page_workbench.workbench_section_html(),
-        self.page_sections.pillars_section_html(),
-        self.page_sections.comparison_section_html(),
-        self.page_benchmarks.benchmarks_section_html(),
-        self.page_sections.architecture_section_html(),
-        self.page_sections.api_section_html(),
-        self.page_sections.security_section_html(),
-        self.page_sections.collab_section_html(),
+        main_html,
         "</main>",
         pt_footer_html(),
     ]);
     return bm_web_kit.ui.render_html_document(meta, body);
 }
 
-@intent("Render the machine-readable llms.txt index describing Bitmunk, Manifesto, SKILL.md, gates, CLI, and live routes")
+@intent("Assemble the streamlined, craft-focused bitmunk.ai homepage")
+pub fn render_index_html() -> Str {
+    let main_html = bm_web_kit.url.join_chunks([
+        self.page_hero.hero_section_html(),
+        self.page_hero.quickstart_section_html(),
+        self.page_hero.proof_strip_section_html(),
+        self.page_workbench.workbench_section_html(),
+        self.page_manifesto.manifesto_section_html(),
+        self.page_sections.collab_section_html(),
+    ]);
+    return pt_render_doc(
+        "Bitmunk — Built for when machines write the code",
+        "The language where 'make no mistakes' is baked in. Point your AI agent at one link — bugs caught, secrets protected, tests enforced.",
+        "/",
+        main_html,
+    );
+}
+
+@intent("Assemble the /compare subpage contrasting Bitmunk with Blood, Rattle, Python, JavaScript, Go, and Rust")
+pub fn render_compare_html() -> Str {
+    let main_html = bm_web_kit.url.join_chunks([
+        pt_subpage_head_html(
+            "Compare",
+            "How Bitmunk compares to Blood, Rattle, and traditional languages",
+            "New AI-era languages like Blood and Rattle tackle systems programming and formal research. Traditional languages were designed for hand-typing. Bitmunk is built to ship real apps with AI today.",
+        ),
+        self.page_compare.ai_languages_comparison_html(),
+        self.page_sections.comparison_section_html(),
+        self.page_hero.footprint_section_html(),
+    ]);
+    return pt_render_doc(
+        "Compare Bitmunk vs Blood, Rattle, Python, Go & Rust — Bitmunk",
+        "Side-by-side comparison of Bitmunk against Blood (Anomaly/OpenCode), Rattle (Anthropic), Python, JavaScript, Go, and Rust.",
+        "/compare",
+        main_html,
+    );
+}
+
+@intent("Assemble the /benchmarks subpage with full 6-language interactive charts and token metrics")
+pub fn render_benchmarks_html() -> Str {
+    let main_html = bm_web_kit.url.join_chunks([
+        pt_subpage_head_html(
+            "Benchmarks",
+            "Real-world speed and AI token benchmarks",
+            "Zero syntax, type, or capability errors on Attempt 1 across 4 full-stack projects with zero LLM pretraining on .bm — measured head-to-head against C, Go, PHP, Node.js, and Python.",
+        ),
+        self.page_benchmarks.benchmarks_section_html(),
+    ]);
+    return pt_render_doc(
+        "Benchmarks across 6 languages — Bitmunk",
+        "6-language performance, latency, memory, and LLM token benchmarks comparing Bitmunk, C, Go, PHP, Node.js, and Python.",
+        "/benchmarks",
+        main_html,
+    );
+}
+
+@intent("Assemble the /under-the-hood subpage with language pillars, security TCB, self-hosting trace, and CLI/API table")
+pub fn render_under_the_hood_html() -> Str {
+    let main_html = bm_web_kit.url.join_chunks([
+        pt_subpage_head_html(
+            "Under the Hood",
+            "How Bitmunk keeps AI code reliable from source to container",
+            "Self-hosted C11 compiler, 10 static anti-pitfall gates, standalone pure-Bitmunk proof verification, 12 canonical capabilities, and zero-OS bmdock packaging.",
+        ),
+        self.page_sections.pillars_section_html(),
+        self.page_sections.security_section_html(),
+        self.page_sections.architecture_section_html(),
+        self.page_sections.api_section_html(),
+    ]);
+    return pt_render_doc(
+        "Under the Hood — Bitmunk Architecture, Security & API",
+        "Explore Bitmunk's 10 static gates, @verified bitmunk-core proof checker, Stage 2 == 3 self-hosting bootstrap, and live server API.",
+        "/under-the-hood",
+        main_html,
+    );
+}
+
+@intent("Render the machine-readable llms.txt index describing Bitmunk, subpages, Manifesto, SKILL.md, gates, CLI, and live routes")
 pub fn render_site_llms_txt() -> Str {
     let sections: List<Str> = [
-        "## Overview\nBitmunk (.bm) v0.6.1 is a self-hosted, statically typed language compiling to strict C11 and native static musl ELF binaries (~3.5 MB FROM scratch OCI containers via bmdock). Built for vibe coding humans and autonomous AI agents. Stage-0 is a self-emitted C11 snapshot (core/stage0/bitmunk_stage0.c).",
+        "## Overview\nBitmunk (.bm) v0.6.1 is a self-hosted, statically typed language compiling to strict C11 and native static musl ELF binaries (~3.5 MB FROM scratch OCI containers via bmdock). Built for vibe coders, builders, and autonomous AI agents. Stage-0 is a self-emitted C11 snapshot (core/stage0/bitmunk_stage0.c).",
+        "## Site Pages\n- `/` — Craft-focused homepage, 1-prompt Quick Start, proof strip, live interactive workbench, and Manifesto.\n- `/compare` — Side-by-side comparison vs Blood (Anomaly/OpenCode), Rattle (Anthropic), Python/JS, Go/Rust, and container footprint.\n- `/benchmarks` — 6-language throughput, latency, memory, and o200k/Gemini token benchmarks.\n- `/under-the-hood` — 6 language pillars, 3-layer security & TCB, Stage 2 == 3 fixed-point bootstrap trace, and CLI/HTTP API reference.",
         "## Philosophy & Manifesto\n- MANIFESTO.md: https://raw.githubusercontent.com/bitmunk-ai/bitmunk/main/MANIFESTO.md\n- Core values: Mechanical trust over human review; One canonical truth over expressive variety; Boundaries that liberate over freedom that rots; Executable intent over prose comments; Honest separation of certainty and probability over seamless magic; Minimal self-contained artifacts over layered abstractions.",
         "## Agent Skill & Install\n- SKILL.md: https://raw.githubusercontent.com/bitmunk-ai/bitmunk/main/skill/SKILL.md\n- Install: `curl -fsSL https://github.com/bitmunk-ai/bitmunk/releases/latest/download/install.sh | sh`\n- PATH: `export PATH=\"$HOME/.bitmunk/bin:$PATH\"`\n- Acorn Registry: https://acorns.bitmunk.ai (`GET https://acorns.bitmunk.ai/v1/packages`)\n- Acorn Packages: https://github.com/bitmunk-ai/acorns",
         "## 10 Anti-Pitfall Gates & 12 Canonical Capabilities\n1. Zero prose comments (`//`, `/* */`) — use `@intent` / `@desc`.\n2. Size budgets (<=500 lines/file, <=3500 AST nodes, <=100 lines/fn).\n3. Strict DAG imports and zero orphan modules.\n4. Alpha-renamed AST clone rejection (<8 statements).\n5. Zero empty stubs (`todo`, `unimplemented`).\n6. `Untrusted<T>` taint tracking and `Secret<T>` leak blocking.\n7. `must_use`, explicit `return`/`yield`, and no silent `.Err(_) => {}` swallows.\n8. 12 canonical capabilities: `io`, `fs`, `env`, `net`, `crypto`, `proc`, `cache`, `clock`, `rand`, `ai.decide`, `ai.answer`, `secret.expose`.\n9. Mandatory non-tautological inline `test` blocks and liveness auditing.\n10. Strict types (explicit generics, structural `==`/`!=`, generic `Map<K, V>`/`Set<K>` keys, `http.serve` read-only closures, no implicit `Decimal` coercion, immutable `let` vs mutable `var`).",
@@ -71,47 +176,46 @@ pub fn render_site_llms_txt() -> Str {
     );
 }
 
-test "page_html renders full dual-mode HTML5 document with Manifesto and llms.txt index" {
+test "page_html renders streamlined homepage, compare, benchmarks, under-the-hood subpages, and llms.txt" {
     let html = render_index_html();
     assert(html.starts_with("<!DOCTYPE html><html lang=\"en\" data-site-mode=\"human\">"));
-    assert(html.contains("Plus+Jakarta+Sans"));
-    assert(html.contains("href=\"/styles.css\""));
-    assert(html.contains("src=\"/app.js\""));
-    assert(html.contains("data:image/svg+xml,"));
-    assert(html.contains("data:image/webp;base64,"));
-    assert(html.contains("id=\"top\""));
+    assert(html.contains("data-bm-mode-switch"));
+    assert(html.contains("class=\"site-nav\""));
+    assert(html.contains("Built for when machines write the code"));
+    assert(html.contains("baked in."));
     assert(html.contains("id=\"quickstart\""));
-    assert(html.contains("id=\"manifesto\""));
-    assert(html.contains("id=\"footprint\""));
+    assert(html.contains("id=\"proof\""));
     assert(html.contains("id=\"demo\""));
-    let pos_features = bm_web_kit.url.str_find(html, "id=\"features\"");
-    let pos_why = bm_web_kit.url.str_find(html, "id=\"why\"");
-    let pos_bench = bm_web_kit.url.str_find(html, "id=\"benchmarks\"");
-    let pos_arch = bm_web_kit.url.str_find(html, "id=\"architecture\"");
-    assert(pos_features >= 0 && pos_why > pos_features && pos_bench > pos_why && pos_arch > pos_bench);
-    assert(html.contains("943,410"));
-    assert(html.contains("id=\"api\""));
-    assert(html.contains("id=\"security\""));
+    assert(html.contains("id=\"manifesto\""));
     assert(html.contains("id=\"built-for\""));
-    assert(html.contains("id=\"footer-runtime\""));
-    assert(html.contains("Manifesto"));
-    assert(html.contains("https://acorns.bitmunk.ai"));
-    assert(html.contains("Releases"));
-    assert(html.contains("Threat Model"));
-    assert(html.contains("<a class=\"btn btn-ghost\" data-mode-only=\"agent\" href=\"/llms.txt\">llms.txt</a>"));
-    assert(html.contains("<a data-mode-only=\"agent\" href=\"/llms.txt\">llms.txt</a>"));
+    assert(!html.contains("id=\"benchmarks\""));
+    assert(!html.contains("id=\"architecture\""));
     assert(!html.contains("nethunter/bitmunk"));
+
+    let cmp = render_compare_html();
+    assert(cmp.contains("id=\"ai-languages\""));
+    assert(cmp.contains("Blood"));
+    assert(cmp.contains("Rattle"));
+    assert(cmp.contains("id=\"why\""));
+    assert(cmp.contains("id=\"footprint\""));
+
+    let bench = render_benchmarks_html();
+    assert(bench.contains("id=\"benchmarks\""));
+    assert(bench.contains("943,410"));
+
+    let hood = render_under_the_hood_html();
+    assert(hood.contains("id=\"features\""));
+    assert(hood.contains("id=\"security\""));
+    assert(hood.contains("id=\"architecture\""));
+    assert(hood.contains("id=\"api\""));
+
     let llms = render_site_llms_txt();
     assert(llms.starts_with("# Bitmunk\n\n> "));
-    assert(llms.contains("MANIFESTO.md"));
-    assert(llms.contains("acorns.bitmunk.ai"));
-    assert(llms.contains("skill/SKILL.md"));
+    assert(llms.contains("/compare"));
+    assert(llms.contains("/benchmarks"));
+    assert(llms.contains("/under-the-hood"));
+    assert(llms.contains("Blood"));
+    assert(llms.contains("Rattle"));
     assert(llms.contains("943,410"));
-    assert(llms.contains("POST /api/demo/check"));
-    assert(llms.contains("?format=html"));
-    assert(llms.contains("bitmunk report --no-cache --json"));
     assert(llms.contains("v0.6.1"));
-    assert(llms.contains("github.com/bitmunk-ai/acorns"));
-    assert(llms.contains("github.com/bitmunk-ai/website"));
-    assert(!llms.contains("nethunter/bitmunk"));
 }

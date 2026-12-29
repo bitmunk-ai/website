@@ -19,59 +19,62 @@ fn ph_bar_col(val: Str, height_pct: Str, accent: Bool, label: Str, sub: Str) -> 
     return "<div class=\"bar-col\"><div class=\"bar-val\">" + val + "</div><div class=\"bar-track\"><div class=\"" + fill_cls + "\" style=\"height:" + height_pct + "\"></div></div><div class=\"bar-label\">" + label + "</div><div class=\"bar-sub\">" + sub + "</div></div>";
 }
 
-@intent("Render the centered dual-mode hero with Humans/Agents toggle, mascots, spec pills, and CTAs")
+@intent("Render a single plain-English proof card with stat, summary, and subpage link")
+fn ph_proof_card(stat: Str, body: Str, href: Str, link_label: Str) -> Str {
+    return "<article class=\"proof-card\"><div class=\"proof-stat\">" + stat + "</div><p>" + body + "</p><a class=\"proof-link\" href=\"" + href + "\">" + link_label + " &rarr;</a></article>";
+}
+
+@intent("Render the centered dual-mode hero with live-server pill, mascots, concise headline, subhead, and focused CTAs")
 pub fn hero_section_html() -> Str {
-    let h_tag = bm_web_kit.ui.dual_mode_el(
-        "p",
-        "hero-tagline",
-        "The programming language built for vibe coding.",
+    let h_title = bm_web_kit.ui.dual_mode_el(
+        "h1",
+        "",
+        "The language where \"make no mistakes\" is baked in.",
         "The native compiler engineered for autonomous agents.",
     );
     let h_sub = bm_web_kit.ui.dual_mode_el(
         "p",
         "hero-sub",
-        "Build real apps with AI without chasing mysterious bugs. Bitmunk catches AI mistakes before your app runs, proves @verified contracts, and packs a ~3.5 MB Docker container with no OS inside.",
-        "Deterministic LL(1) grammar, 10 static anti-pitfall gates, structured JSON fix_hints on try one, zero borrow-checker loops, and standalone bitmunk-core proof certificates.",
+        "Built for when machines write the code. Point your AI agent at one link — bugs caught, secrets protected, tests enforced.",
+        "LL(1) grammar, 10 static gates, mandatory inline tests, Secret<T> protection, JSON fix_hints on try one, and ~3.5 MB FROM scratch binaries.",
     );
     let parts: List<Str> = [
-        bm_web_kit.ui.mode_switch_html("Humans", "Agents"),
         "<section id=\"top\" class=\"hero\"><div class=\"hero-aura\" aria-hidden=\"true\"></div><div class=\"wrap hero-inner\">",
+        "<a class=\"live-pill\" href=\"/under-the-hood\"><span class=\"live-dot\" aria-hidden=\"true\"></span><span>Served live by Bitmunk &middot; ~3.5 MB</span></a>",
         "<div class=\"mascot-stage\">",
-        "<img class=\"mascot-img mascot-human\" data-mascot-human src=\"" + self.mascot_human.mascot_human_uri() + "\" alt=\"Acorn Bitmunk mascot holding a golden acorn\" width=\"224\" height=\"224\" fetchpriority=\"high\">",
-        "<img class=\"mascot-img mascot-agent\" data-mascot-agent aria-hidden=\"true\" src=\"" + self.mascot_agent.mascot_agent_uri() + "\" alt=\"Verifier Bitmunk cybernetic agent mascot holding a Merkle proof core\" width=\"224\" height=\"224\">",
+        "<img class=\"mascot-img mascot-human\" data-mascot-human src=\"" + self.mascot_human.mascot_human_uri() + "\" alt=\"Acorn Bitmunk mascot holding a golden acorn\" width=\"156\" height=\"156\" fetchpriority=\"high\">",
+        "<img class=\"mascot-img mascot-agent\" data-mascot-agent aria-hidden=\"true\" src=\"" + self.mascot_agent.mascot_agent_uri() + "\" alt=\"Verifier Bitmunk cybernetic agent mascot holding a Merkle proof core\" width=\"156\" height=\"156\">",
         "</div>",
-        "<h1>Bitmunk</h1>",
-        h_tag,
+        h_title,
         h_sub,
-        "<div class=\"spec-pills\">",
-        "<span class=\"spec-pill\">Self-hosted C11 + .bm</span>",
-        "<span class=\"spec-pill\">10 static gates &middot; 12 caps</span>",
-        "<span class=\"spec-pill\">bitmunk-core proofs</span>",
-        "<span class=\"spec-pill\">~3.5 MB FROM scratch</span>",
-        "</div>",
         "<div class=\"cta-row\">",
-        "<a class=\"btn btn-primary\" href=\"#demo\">Try live server</a>",
-        "<a class=\"btn btn-secondary\" href=\"#manifesto\">Read Manifesto</a>",
-        "<a class=\"btn btn-secondary\" href=\"https://github.com/bitmunk-ai/bitmunk\" target=\"_blank\" rel=\"noopener\">View on GitHub</a>",
-        "<a class=\"btn btn-ghost\" href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/docs/language-reference.md\" target=\"_blank\" rel=\"noopener\">Language Docs</a>",
+        "<a class=\"btn btn-primary\" href=\"#quickstart\">Start with 1 prompt</a>",
+        "<a class=\"btn btn-secondary\" href=\"#demo\">Try live server</a>",
         "<a class=\"btn btn-ghost\" data-mode-only=\"agent\" href=\"/llms.txt\">llms.txt</a>",
         "</div></div></section>",
     ];
     return bm_web_kit.url.join_chunks(parts);
 }
 
-@intent("Render the Quick Start terminal section with dual-mode auto-switching tab")
+@intent("Render the zero-effort Quick Start terminal section with dual-mode auto-switching tab")
 pub fn quickstart_section_html() -> Str {
+    let heading = bm_web_kit.ui.dual_mode_el(
+        "h2",
+        "",
+        "Zero syntax to learn. Just paste one prompt.",
+        "Up and running in one command",
+    );
     let lead = bm_web_kit.ui.dual_mode_el(
         "p",
         "",
-        "Point your AI editor at SKILL.md — your agent installs Bitmunk, iterates against JSON fix hints, and ships.",
+        "Your AI reads SKILL.md, installs Bitmunk, and ships a verified ~3.5 MB app — no endless \"fix what you just broke\" loops.",
         "Self-install the prebuilt toolchain, verify structured JSON diagnostics, and emit a FROM scratch OCI container.",
     );
     let cli_cmd = "curl -fsSL https://github.com/bitmunk-ai/bitmunk/releases/latest/download/install.sh | sh\nexport PATH=\"$HOME/.bitmunk/bin:$PATH\"\nbitmunk check . --json && bitmunk test . --json && bitmunk report --no-cache --json";
     let parts: List<Str> = [
         "<section id=\"quickstart\" class=\"section-alt\"><div class=\"wrap\">",
-        "<div class=\"sec-head\"><h2>Up and running in one command</h2>",
+        "<div class=\"sec-head\">",
+        heading,
         lead,
         "</div>",
         "<div class=\"term-card\" data-bm-code-group data-mode-tab-human=\"qs-prompt\" data-mode-tab-agent=\"qs-cli\">",
@@ -84,6 +87,43 @@ pub fn quickstart_section_html() -> Str {
         ph_term_pane("qs-prompt", "cmd-qs-prompt", "Read https://raw.githubusercontent.com/bitmunk-ai/bitmunk/main/skill/SKILL.md, install Bitmunk if needed, and build my app in Bitmunk: [describe your app].", true),
         ph_term_pane("qs-cli", "cmd-qs-cli", cli_cmd, false),
         ph_term_pane("qs-dock", "cmd-qs-dock", "bitmunk build . --release --static --docker -t ghcr.io/acme/app:v1 --push", false),
+        "</div></div></section>",
+    ];
+    return bm_web_kit.url.join_chunks(parts);
+}
+
+@intent("Render the three-card plain-English proof strip linking out to Benchmarks, Compare, and Under the Hood")
+pub fn proof_strip_section_html() -> Str {
+    let lead = bm_web_kit.ui.dual_mode_el(
+        "p",
+        "",
+        "Wondering if your AI can actually write a brand-new language — or how Bitmunk differs from Blood, Rattle, Python, and Go? Here is the short version.",
+        "Attempt-1 zero-error verification, live production provenance, and full comparison matrices across traditional and AI-era languages.",
+    );
+    let parts: List<Str> = [
+        "<section id=\"proof\" class=\"section\"><div class=\"wrap\">",
+        "<div class=\"sec-head\"><h2>Why it works on the first try</h2>",
+        lead,
+        "</div>",
+        "<div class=\"proof-grid\">",
+        ph_proof_card(
+            "0 Attempt-1 AI errors",
+            "Across 4 real-world apps with zero LLM pretraining on .bm — while running faster than Go and using fewer tokens (including tests) than untested Go.",
+            "/benchmarks",
+            "See 6-language benchmarks",
+        ),
+        ph_proof_card(
+            "Built to ship today",
+            "Not a research preview or pre-alpha experiment. bitmunk.ai and acorns.bitmunk.ai run live on Bitmunk in ~3.5 MB zero-OS containers right now.",
+            "/compare",
+            "Compare vs Blood, Rattle &amp; Go",
+        ),
+        ph_proof_card(
+            "Guardrails in the language",
+            "Blocks silent crashes, half-finished stubs, prompt hacks, and leaked API keys before your app starts — plus first-party AI operators built right in.",
+            "/under-the-hood",
+            "Explore under the hood",
+        ),
         "</div></div></section>",
     ];
     return bm_web_kit.url.join_chunks(parts);
@@ -112,21 +152,24 @@ pub fn footprint_section_html() -> Str {
     return bm_web_kit.url.join_chunks(parts);
 }
 
-test "page_hero renders dual-mode hero, mascots, quickstart terminal, and footprint bars" {
+test "page_hero renders craft hero, make-no-mistakes meme, quickstart terminal, proof strip, and footprint bars" {
     let hero = hero_section_html();
-    assert(hero.contains("data-bm-mode-switch"));
     assert(hero.contains("data-mascot-human"));
     assert(hero.contains("data-mascot-agent"));
     assert(hero.contains("fetchpriority=\"high\""));
-    assert(hero.contains("<h1>Bitmunk</h1>"));
-    assert(hero.contains("The programming language built for vibe coding."));
+    assert(hero.contains("Built for when machines write the code"));
+    assert(hero.contains("baked in."));
+    assert(hero.contains("Point your AI agent"));
+    assert(hero.contains("secrets protected"));
+    assert(hero.contains("tests enforced"));
     assert(hero.contains("The native compiler engineered for autonomous agents."));
-    assert(hero.contains("Self-hosted C11 + .bm"));
-    assert(hero.contains("12 caps"));
-    assert(hero.contains("href=\"#manifesto\""));
+    assert(hero.contains("Served live by Bitmunk"));
+    assert(hero.contains("href=\"#quickstart\""));
+    assert(hero.contains("href=\"#demo\""));
     assert(hero.contains("<a class=\"btn btn-ghost\" data-mode-only=\"agent\" href=\"/llms.txt\">llms.txt</a>"));
     assert(!hero.contains("nethunter/bitmunk"));
     let qs = quickstart_section_html();
+    assert(qs.contains("Zero syntax to learn. Just paste one prompt."));
     assert(qs.contains("data-mode-tab-human=\"qs-prompt\""));
     assert(qs.contains("data-mode-tab-agent=\"qs-cli\""));
     assert(qs.contains("data-bm-copy=\"#cmd-qs-prompt\""));
@@ -134,6 +177,12 @@ test "page_hero renders dual-mode hero, mascots, quickstart terminal, and footpr
     assert(qs.contains("data-bm-copy=\"#cmd-qs-dock\""));
     assert(qs.contains("skill/SKILL.md"));
     assert(!qs.contains("nethunter/bitmunk"));
+    let proof = proof_strip_section_html();
+    assert(proof.contains("0 Attempt-1 AI errors"));
+    assert(proof.contains("href=\"/benchmarks\""));
+    assert(proof.contains("href=\"/compare\""));
+    assert(proof.contains("href=\"/under-the-hood\""));
+    assert(proof.contains("Blood, Rattle"));
     let fp = footprint_section_html();
     assert(fp.contains("~840 MB"));
     assert(fp.contains("~135 MB"));

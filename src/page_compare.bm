@@ -1,0 +1,76 @@
+module site.page_compare uses {}
+
+@intent("Render a single row of the AI-era language comparison table")
+fn pc_ai_row(topic: Str, blood: Str, rattle: Str, bm: Str) -> Str {
+    return "<tr><td><strong>" + topic + "</strong></td><td>" + blood + "</td><td>" + rattle + "</td><td>" + bm + "</td></tr>";
+}
+
+@intent("Render the AI-era language comparison section contrasting Bitmunk with Blood and Rattle")
+pub fn ai_languages_comparison_html() -> Str {
+    let lead = bm_web_kit.ui.dual_mode_el(
+        "p",
+        "",
+        "Blood (from Anomaly/OpenCode) and Rattle (from Anthropic) both validate the same idea: AI coding needs languages built for it. Here is how they differ in what you can actually build and ship.",
+        "Comparing AI-era language trade-offs across production readiness, verification scope, anti-slop compiler gates, first-party AI operators, and deployment.",
+    );
+    let parts: List<Str> = [
+        "<section id=\"ai-languages\" class=\"section\"><div class=\"wrap\">",
+        "<div class=\"sec-head\"><h2>Bitmunk vs. Blood &amp; Rattle</h2>",
+        lead,
+        "</div>",
+        "<div class=\"compare-scroll\"><table class=\"compare-table\"><thead><tr>",
+        "<th>What matters when shipping</th>",
+        "<th>Blood <span style=\"color:var(--ink-2);font-weight:500;\">(Anomaly / OpenCode)</span></th>",
+        "<th>Rattle <span style=\"color:var(--ink-2);font-weight:500;\">(Anthropic)</span></th>",
+        "<th class=\"is-bitmunk\"><span class=\"th-langs\"><span class=\"lang-logo\">" + self.brand_art.bitmunk_logo_svg() + "</span><span>Bitmunk</span></span></th>",
+        "</tr></thead><tbody>",
+        pc_ai_row(
+            "What it is built for",
+            "High-speed systems programming (LLVM, native + Wasm) with Rust-like ownership safety and no lifetime annotations.",
+            "Formally verified systems code proved down to x86 machine code via the AnTT proof assistant.",
+            "Full-stack apps and services for vibe coders and builders &mdash; built to stop reprompting loops and ship to production.",
+        ),
+        pc_ai_row(
+            "Can you ship real apps today?",
+            "Pre-alpha (weeks old, unaudited security code; maintainers advise studying it, not shipping production software yet).",
+            "Explicitly marked an unmaintained research preview (&ldquo;study it, don&rsquo;t use it in production&rdquo;).",
+            "Self-hosted fixed-point compiler (<code>Stage 2 == 3</code>) serving live production apps (<code>bitmunk.ai</code>, <code>acorns.bitmunk.ai</code>) right now.",
+        ),
+        pc_ai_row(
+            "Stopping AI slop &amp; shortcuts",
+            "Strong ownership, typed effects, and refinement types, without language-level bans on stubs, clone bloat, or untested code.",
+            "Requires mathematical proofs for contracts, focused on formal verification rather than everyday app hygiene.",
+            "10 static anti-pitfall gates block silent error swallows, <code>todo</code> stubs, copy-paste clones, stale comments, and untested functions before compile.",
+        ),
+        pc_ai_row(
+            "Built-in AI &amp; security guardrails",
+            "General-purpose systems focus; no first-party AI operators or built-in taint/secret sandboxes.",
+            "Memory and contract proofs; no built-in LLM operators, prompt-injection taint tracking, or secret redaction.",
+            "First-party <code>decide&lt;T&gt;</code> and <code>answer&lt;T&gt;</code> operators, automatic <code>Untrusted&lt;T&gt;</code> taint tracking, and <code>Secret&lt;T&gt;</code> leak blocking.",
+        ),
+        pc_ai_row(
+            "Packages &amp; putting it online",
+            "Compiles to native/Wasm via LLVM; dependency sandboxing and container packaging are DIY.",
+            "Research toolchain without a full web/package/container deployment pipeline.",
+            "<code>acorn</code> Merkle-locked packages with <code>allow_uses</code> capability ceilings plus <code>bmdock</code> ~3.5 MB zero-OS <code>FROM scratch</code> containers.",
+        ),
+        "</tbody></table></div>",
+        "<p class=\"bench-note\">Bitmunk&rsquo;s <code>THREAT_MODEL.md</code> is directly inspired by Rattle&rsquo;s radical TCB transparency &mdash; pairing independent pure-Bitmunk proof verification (<code>bitmunk-core</code>) with a practical, shippable app stack.</p>",
+        "</div></section>",
+    ];
+    return bm_web_kit.url.join_chunks(parts);
+}
+
+test "ai_languages_comparison_html contrasts Bitmunk with Blood and Rattle fairly" {
+    let html = ai_languages_comparison_html();
+    assert(html.contains("id=\"ai-languages\""));
+    assert(html.contains("Bitmunk vs. Blood &amp; Rattle"));
+    assert(html.contains("Anomaly / OpenCode"));
+    assert(html.contains("Anthropic"));
+    assert(html.contains("AnTT"));
+    assert(html.contains("bitmunk.ai"));
+    assert(html.contains("acorns.bitmunk.ai"));
+    assert(html.contains("decide&lt;T&gt;"));
+    assert(html.contains("bmdock"));
+    assert(html.contains("THREAT_MODEL.md"));
+}

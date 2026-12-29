@@ -142,7 +142,7 @@ pub fn architecture_section_html() -> Str {
     return bm_web_kit.url.join_chunks(parts);
 }
 
-@intent("Render the crisp CLI commands and live server HTTP endpoints reference table (Agents mode only)")
+@intent("Render the crisp CLI commands and live server HTTP endpoints reference table")
 pub fn api_section_html() -> Str {
     let lead = bm_web_kit.ui.dual_mode_el(
         "p",
@@ -151,7 +151,7 @@ pub fn api_section_html() -> Str {
         "Pass ?format=html on interactive POST/GET endpoints for auto-escaped fragments, or omit for JSON envelopes.",
     );
     let parts: List<Str> = [
-        "<section id=\"api\" class=\"section-alt\" data-mode-only=\"agent\"><div class=\"wrap\">",
+        "<section id=\"api\" class=\"section-alt\"><div class=\"wrap\">",
         "<div class=\"sec-head\"><h2>CLI &amp; Live Server API</h2>",
         lead,
         "</div>",
@@ -179,13 +179,13 @@ pub fn security_section_html() -> Str {
     let heading = bm_web_kit.ui.dual_mode_el(
         "h2",
         "",
-        "Ship without reading generated code",
+        "Mechanical trust from source to container",
         "Hard boundaries around your human's production systems",
     );
     let sub = bm_web_kit.ui.dual_mode_el(
         "p",
         "",
-        "Three interlocking verification layers catch entire classes of AI bugs automatically inside the edit loop before anything can compile or ship.",
+        "Three interlocking verification layers catch entire classes of AI bugs automatically inside the edit loop so you can focus on crafting your app.",
         "Every side effect, taint path, secret unwrap, dependency grant, and linear proof obligation is checked mechanically at build and lock time.",
     );
     let parts: List<Str> = [
@@ -212,20 +212,20 @@ pub fn security_section_html() -> Str {
 
 @intent("Render the three-column Humans, Agents, and Open Source section with dynamic mode ordering")
 pub fn collab_section_html() -> Str {
-    let h_badge = bm_web_kit.ui.dual_mode_el("span", "collab-badge", "Vibe Coders & Architects", "Intent & Direction");
+    let h_badge = bm_web_kit.ui.dual_mode_el("span", "collab-badge", "Vibe Coders & Builders", "Intent & Direction");
     let a_badge = bm_web_kit.ui.dual_mode_el("span", "collab-badge", "AI Pair Builders", "Autonomous Builders");
     let parts: List<Str> = [
         "<section id=\"built-for\" class=\"section\"><div class=\"wrap\">",
-        "<div class=\"sec-head\"><h2>Built for humans and agents working together</h2>",
-        "<p>Toggle modes above to reorder this page around how you build — plain-English guarantees for vibe coders or strict machine interfaces for autonomous editors.</p></div>",
+        "<div class=\"sec-head\"><h2>Built for your craft &mdash; and your agent</h2>",
+        "<p>You stay focused on product, design, and flow. Your agent gets a strict, machine-friendly language that refuses broken shortcuts.</p></div>",
         "<div class=\"collab-grid\">",
         "<div class=\"collab-card\" style=\"order:1\" data-mode-order-human=\"1\" data-mode-order-agent=\"2\">",
-        "<div class=\"collab-head\"><h3>Humans</h3>" + h_badge + "</div>",
+        "<div class=\"collab-head\"><h3>Builders</h3>" + h_badge + "</div>",
         "<ul class=\"collab-list\">",
-        "<li>Describe what your app should do without chasing silent runtime failures.</li>",
-        "<li>Review behavior through plain-English @intent tags instead of sprawling prose comments.</li>",
-        "<li>Ship ~3.5 MB OS-less containers that start instantly and shrink your attack surface.</li>",
-        "<li>Trust built-in Untrusted&lt;T&gt; and Secret&lt;T&gt; guardrails from day one.</li>",
+        "<li>Spend your time crafting features instead of reprompting your agent to fix regressions.</li>",
+        "<li>Retire the &ldquo;make no mistakes&rdquo; prompt &mdash; the language enforces it automatically.</li>",
+        "<li>Ship ~3.5 MB zero-OS containers that start in milliseconds with no bloated setup.</li>",
+        "<li>Keep user input and API keys safe out of the box from day one.</li>",
         "</ul></div>",
         "<div class=\"collab-card\" style=\"order:2\" data-mode-order-human=\"2\" data-mode-order-agent=\"1\">",
         "<div class=\"collab-head\"><h3>Agents</h3>" + a_badge + "</div>",
@@ -238,19 +238,18 @@ pub fn collab_section_html() -> Str {
         "<div class=\"collab-card\" style=\"order:3\" data-mode-order-human=\"3\" data-mode-order-agent=\"3\">",
         "<div class=\"collab-head\"><h3>Open Source &amp; Self-Hosted</h3><span class=\"collab-badge\">MIT &middot; Bitmunk</span></div>",
         "<div class=\"collab-links\">",
-        "<a href=\"https://github.com/bitmunk-ai/bitmunk\" target=\"_blank\" rel=\"noopener\">GitHub Repository</a>",
-        "<a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/MANIFESTO.md\" target=\"_blank\" rel=\"noopener\">Manifesto</a>",
+        "<a href=\"/compare\">Compare Languages</a>",
+        "<a href=\"/benchmarks\">Benchmarks</a>",
+        "<a href=\"/under-the-hood\">Under the Hood</a>",
+        "<a href=\"https://github.com/bitmunk-ai/bitmunk\" target=\"_blank\" rel=\"noopener\">GitHub</a>",
         "<a href=\"https://acorns.bitmunk.ai\" target=\"_blank\" rel=\"noopener\">Acorn Registry</a>",
-        "<a href=\"https://github.com/bitmunk-ai/bitmunk/issues\" target=\"_blank\" rel=\"noopener\">GitHub Issues</a>",
-        "<a href=\"https://github.com/bitmunk-ai/bitmunk/pulls\" target=\"_blank\" rel=\"noopener\">Pull Requests</a>",
-        "<a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/docs/architecture-and-selfhosting.md\" target=\"_blank\" rel=\"noopener\">Architecture Docs</a>",
-        "<a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/docs/THREAT_MODEL.md\" target=\"_blank\" rel=\"noopener\">THREAT_MODEL.md</a>",
+        "<a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/MANIFESTO.md\" target=\"_blank\" rel=\"noopener\">Manifesto</a>",
         "</div></div></div></div></section>",
     ];
     return bm_web_kit.url.join_chunks(parts);
 }
 
-test "page_sections renders pillars, comparison table with logos, architecture trace, agent-only API table, security callout, and collab cards" {
+test "page_sections renders pillars, comparison table with logos, architecture trace, API table, security callout, and collab cards" {
     let p = pillars_section_html();
     assert(p.contains("id=\"features\""));
     assert(p.contains("@verified + bitmunk-core Proofs"));
@@ -276,7 +275,6 @@ test "page_sections renders pillars, comparison table with logos, architecture t
     assert(!arch.contains("apps/website"));
     let api = api_section_html();
     assert(api.contains("id=\"api\""));
-    assert(api.contains("data-mode-only=\"agent\""));
     assert(api.contains("bitmunk check --json"));
     assert(api.contains("bmdock build"));
     assert(api.contains("/api/demo/check"));
@@ -284,7 +282,7 @@ test "page_sections renders pillars, comparison table with logos, architecture t
     assert(api.contains("/llms.txt"));
     let sec = security_section_html();
     assert(sec.contains("id=\"security\""));
-    assert(sec.contains("Ship without reading generated code"));
+    assert(sec.contains("Mechanical trust from source to container"));
     assert(sec.contains("Hard boundaries around your human&#x27;s production systems"));
     assert(sec.contains("acorn.lock.json"));
     assert(sec.contains("docs/THREAT_MODEL.md"));
@@ -292,7 +290,9 @@ test "page_sections renders pillars, comparison table with logos, architecture t
     assert(col.contains("id=\"built-for\""));
     assert(col.contains("data-mode-order-human=\"1\" data-mode-order-agent=\"2\""));
     assert(col.contains("data-mode-order-human=\"2\" data-mode-order-agent=\"1\""));
-    assert(col.contains("Vibe Coders &amp; Architects"));
-    assert(col.contains("Autonomous Builders"));
-    assert(col.contains("THREAT_MODEL.md"));
+    assert(col.contains("Vibe Coders &amp; Builders"));
+    assert(col.contains("make no mistakes"));
+    assert(col.contains("href=\"/compare\""));
+    assert(col.contains("href=\"/benchmarks\""));
+    assert(col.contains("href=\"/under-the-hood\""));
 }

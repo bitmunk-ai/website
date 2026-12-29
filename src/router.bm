@@ -97,6 +97,15 @@ pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
     if is_get && (path == "/" || path == "/index.html") {
         return bm_web_kit.http.respond_html(self.page_html.render_index_html(), "public, max-age=60, s-maxage=600");
     }
+    if is_get && path == "/compare" {
+        return bm_web_kit.http.respond_html(self.page_html.render_compare_html(), "public, max-age=60, s-maxage=600");
+    }
+    if is_get && path == "/benchmarks" {
+        return bm_web_kit.http.respond_html(self.page_html.render_benchmarks_html(), "public, max-age=60, s-maxage=600");
+    }
+    if is_get && path == "/under-the-hood" {
+        return bm_web_kit.http.respond_html(self.page_html.render_under_the_hood_html(), "public, max-age=60, s-maxage=600");
+    }
     if is_get && path == "/llms.txt" {
         return bm_web_kit.http.respond_text(self.page_html.render_site_llms_txt(), "public, max-age=300, s-maxage=3600");
     }
@@ -121,11 +130,17 @@ pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
     return bm_web_kit.http.http_response(404, "application/json; charset=utf-8", bm_json.encode.json_error("E_NOT_FOUND", "route not found"));
 }
 
-test "router serves html, llms.txt, assets, runtime, JSON APIs, HTML fragments, and 404" {
+test "router serves html subpages, llms.txt, assets, runtime, JSON APIs, HTML fragments, and 404" {
     let idx = handle_http_request(bm_web_kit.http.http_test_req("GET", "/", ""));
     assert(idx.body.contains("<!DOCTYPE html>"));
-    assert(idx.body.contains("id=\"benchmarks\""));
+    assert(idx.body.contains("Built for when machines write the code"));
     assert_eq(idx.headers.get("cache-control").unwrap_or(""), "public, max-age=60, s-maxage=600");
+    let cmp = handle_http_request(bm_web_kit.http.http_test_req("GET", "/compare", ""));
+    assert(cmp.status == 200 && cmp.body.contains("Blood") && cmp.body.contains("Rattle"));
+    let bench = handle_http_request(bm_web_kit.http.http_test_req("GET", "/benchmarks", ""));
+    assert(bench.status == 200 && bench.body.contains("id=\"benchmarks\""));
+    let hood = handle_http_request(bm_web_kit.http.http_test_req("GET", "/under-the-hood", ""));
+    assert(hood.status == 200 && hood.body.contains("id=\"architecture\""));
     let llms = handle_http_request(bm_web_kit.http.http_test_req("GET", "/llms.txt", ""));
     assert_eq(llms.status, 200);
     assert_eq(llms.headers.get("content-type").unwrap_or(""), "text/plain; charset=utf-8");

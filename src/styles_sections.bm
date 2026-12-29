@@ -18,7 +18,7 @@ fn ss_terminal_cards() -> Str {
         ".term-meta{font-family:var(--font-mono);font-size:11.5px;color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums;}",
         ".term-pane{display:none;min-width:0;}",
         ".term-pane.active{display:block;}",
-        ".term-pre{margin:0;padding:18px 20px;background:var(--code-bg);color:var(--ink);font-family:var(--font-mono);font-size:13px;line-height:1.68;overflow-x:auto;max-width:100%;min-width:0;tab-size:4;}",
+        ".term-pre{margin:0;padding:18px 20px;background:var(--code-bg);color:var(--ink);font-family:var(--font-mono);font-size:13px;line-height:1.68;white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:auto;max-width:100%;min-width:0;tab-size:4;}",
         ".term-pre code{font-family:inherit;font-size:inherit;color:inherit;}",
         ".term-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 16px;background:var(--surface);border-top:1px solid var(--line);font-family:var(--font-mono);font-size:12px;color:var(--ink-2);}",
         ".term-foot code{font-family:inherit;color:var(--ink);min-width:0;overflow-wrap:anywhere;}",
