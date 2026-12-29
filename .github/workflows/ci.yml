@@ -26,49 +26,6 @@ jobs:
           bitmunk --version
           acorn --version
 
-      - name: Hydrate remote tarballs for pre-0.6.0 Acorn
-        run: |
-          if acorn --version | grep -qE 'acorn 0\.5\.'; then
-            python3 - <<'PY'
-          import json, os, shutil, tarfile, tempfile, urllib.request
-
-          with open("acorn.lock.json", "r", encoding="utf-8") as fh:
-              lock = json.load(fh)
-
-          store_root = os.path.expanduser(os.environ.get("ACORN_STORE_DIR", "~/.acorn/store/v1"))
-          os.makedirs(store_root, exist_ok=True)
-
-          for name, entry in lock.items():
-              src = entry.get("path", "")
-              sha = entry.get("sha256_merkle", "")
-              if not (src.startswith("https://") and sha):
-                  continue
-              dest = os.path.join(store_root, sha)
-              if os.path.isdir(dest):
-                  continue
-              if "#subdir=" in src:
-                  url, subdir = src.split("#subdir=", 1)
-              else:
-                  url, subdir = src, ""
-              if ".." in subdir.split("/"):
-                  raise ValueError(f"unsafe subdir in {name}: {subdir}")
-              with tempfile.TemporaryDirectory() as tmp:
-                  archive = os.path.join(tmp, "pkg.tar.gz")
-                  unz = os.path.join(tmp, "unz")
-                  os.makedirs(unz)
-                  urllib.request.urlretrieve(url, archive)
-                  with tarfile.open(archive, "r:gz") as tf:
-                      tf.extractall(unz, filter="data")
-                  top = os.listdir(unz)
-                  root = os.path.join(unz, top[0]) if len(top) == 1 and not os.path.exists(os.path.join(unz, "acorn.bm")) else unz
-                  pkg_root = os.path.join(root, subdir) if subdir else root
-                  if not os.path.exists(os.path.join(pkg_root, "acorn.bm")):
-                      raise FileNotFoundError(f"missing acorn.bm in {name}: {pkg_root}")
-                  shutil.copytree(pkg_root, dest)
-                  print(f"hydrated {name} -> {dest}")
-          PY
-          fi
-
       - name: Install Acorn dependencies
         run: acorn install . --json
 
