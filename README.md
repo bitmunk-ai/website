@@ -20,10 +20,16 @@ acorn verify . --json
 acorn test . --json
 ```
 
-## Live Endpoints
+## Live Pages & Endpoints
 
-- `GET /` — Dual-mode (Humans / Agents) landing page and interactive workbench
-- `GET /llms.txt` — Machine-readable index for coding agents
+### Pages
+- `GET /` — Dual-mode (Humans / Agents) builder-first homepage, 1-prompt Quick Start, proof strip, interactive workbench, and Manifesto
+- `GET /compare` — Side-by-side comparison vs. Blood (Anomaly/OpenCode), Rattle (Anthropic), Python/JS, Go/Rust, and container footprint bars
+- `GET /benchmarks` — 6-language interactive throughput, tail latency, memory, and LLM token benchmarks
+- `GET /under-the-hood` — 6 language pillars, 3-layer security & TCB, `Stage 2 == 3` self-hosting trace, and CLI/HTTP API reference
+- `GET /llms.txt` — Machine-readable index for coding agents covering all pages, CLI commands, and API routes
+
+### API & Health
 - `GET /health` & `GET /healthz` — Liveness probe (`"engine":"Bitmunk 0.6.1"`)
 - `GET /api/runtime` — Runtime provenance, Decimal proof, and capability summary
 - `POST /api/demo/check` — 10-gate static analyzer demo (JSON or `?format=html`)
