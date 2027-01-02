@@ -3,6 +3,20 @@
 All notable changes to `bitmunk-ai/website` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2027-01-02
+
+### Added
+- Added cookie-free, first-party proxied Umami Cloud analytics (`src/umami.bm`) configured via optional `UMAMI_WEBSITE_ID` (dormant when unset), optional `UMAMI_UPSTREAM` (defaults to `https://cloud.umami.is`), and opt-in `UMAMI_SERVER_EVENTS=1` server-side forwarding.
+- Added first-party Umami proxy endpoints `GET /a/s.js` (cached 1h) and `POST /a/api/send` (`Cache-Control: no-store`, forwarding `User-Agent`, `X-Forwarded-For`, `Accept-Language`, and `X-Umami-Cache` with graceful error fallbacks).
+- Added server-side AI agent & caller telemetry (`src/telemetry.bm`) classifying `User-Agent` families (`claude`, `openai`, `perplexity`, `google_ai`, `apple_ai`, `cursor_ide`, `curl`, `python`, `node`, `go`, `browser`, `bot`, `unknown`), `Accept`, `Sec-Fetch-Mode`/`Sec-Ch-Ua`, `?mode=`, and geo headers into single-line JSON logs on stdout for Google Cloud Logging across HTML pages, funnel routes, and `/api/demo/*` & `/api/acorn/*` calls.
+- Added tracked funnel redirect routes `GET /skill.md` and `GET /install.sh` (`302 Found`, `Cache-Control: no-store`).
+- Added guarded client-side custom Umami event tracking (`src/client_js.bm`) for `install_copied`, `mode_switched`, `workbench_run`, and `outbound_click`.
+
+### Changed
+- Updated Quick Start prompts, CLI snippets, `/llms.txt`, and Agents card links (`src/page_hero.bm`, `src/page_html.bm`, `src/page_sections.bm`) to point to `https://bitmunk.ai/skill.md` and `https://bitmunk.ai/install.sh`.
+- Changed `GET /llms.txt` `Cache-Control` from `public, max-age=300, s-maxage=3600` to `public, max-age=60, s-maxage=0` so CDN caching does not hide repeat agent fetches from Cloud Run telemetry.
+- Bumped asset cache-busting query strings (`/styles.css?v=0.8.0`, `/app.js?v=0.8.0`).
+
 ## [0.7.0] - 2026-12-29
 
 ### Added

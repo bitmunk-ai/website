@@ -169,6 +169,8 @@ pub fn api_section_html() -> Str {
         ps_api_row("is-get", "GET", "/api/acorn/packages", "Search and filter the Acorn package catalog by query, capability, or AI-free mode."),
         ps_api_row("is-post", "POST", "/api/acorn/verify", "Verify consumer allow_uses grants against a package Merkle lock hash."),
         ps_api_row("is-get", "GET", "/llms.txt", "Concise markdown index describing Bitmunk, SKILL.md, gates, CLI, and live routes."),
+        ps_api_row("is-get", "GET", "/skill.md", "302 redirect to canonical SKILL.md agent onboarding specification."),
+        ps_api_row("is-get", "GET", "/install.sh", "302 redirect to the latest prebuilt Bitmunk toolchain installer."),
         "</tbody></table></div></div></section>",
     ];
     return bm_web_kit.url.join_chunks(parts);
@@ -232,7 +234,7 @@ pub fn collab_section_html() -> Str {
         "<ul class=\"collab-list\">",
         "<li>Deterministic LL(1) grammar and strict canonical syntax eliminate guesswork loops.</li>",
         "<li>Actionable JSON <code>fix_hint</code> diagnostics point directly to file, line, column, and rule.</li>",
-        "<li>Self-contained <code>skill/SKILL.md</code> covers installation, gates, and proof workflows.</li>",
+        "<li>Self-contained <a href=\"/skill.md\"><code>/skill.md</code></a> covers installation, gates, and proof workflows.</li>",
         "<li>Machine-readable <code>/llms.txt</code> and <code>?format=html</code> routes enable clean tool use.</li>",
         "</ul></div>",
         "<div class=\"collab-card\" style=\"order:3\" data-mode-order-human=\"3\" data-mode-order-agent=\"3\">",
@@ -280,6 +282,8 @@ test "page_sections renders pillars, comparison table with logos, architecture t
     assert(api.contains("/api/demo/check"));
     assert(api.contains("/api/acorn/verify"));
     assert(api.contains("/llms.txt"));
+    assert(api.contains("/skill.md"));
+    assert(api.contains("/install.sh"));
     let sec = security_section_html();
     assert(sec.contains("id=\"security\""));
     assert(sec.contains("Mechanical trust from source to container"));
@@ -292,6 +296,7 @@ test "page_sections renders pillars, comparison table with logos, architecture t
     assert(col.contains("data-mode-order-human=\"2\" data-mode-order-agent=\"1\""));
     assert(col.contains("Vibe Coders &amp; Builders"));
     assert(col.contains("make no mistakes"));
+    assert(col.contains("href=\"/skill.md\""));
     assert(col.contains("href=\"/compare\""));
     assert(col.contains("href=\"/benchmarks\""));
     assert(col.contains("href=\"/under-the-hood\""));

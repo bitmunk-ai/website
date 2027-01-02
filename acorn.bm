@@ -1,6 +1,6 @@
 Package {
     name: "bitmunk_site",
-    version: "0.7.0",
+    version: "0.8.0",
     ai_profile: "",
     arch: Arch {
         max_file_lines: 500,

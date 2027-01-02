@@ -1,4 +1,4 @@
-module site.router uses { io, env, crypto, rand, secret.expose, ai.decide, ai.answer }
+module site.router uses { io, env, net, crypto, rand, secret.expose, ai.decide, ai.answer }
 
 @intent("Load server HMAC signing key from BITMUNK_SIGNING_KEY or dev fallback wrapped in Secret")
 fn rt_get_signing_key() -> Secret<Str> {
@@ -26,6 +26,34 @@ fn rt_build_runtime_json() -> Str {
         bm_json.encode.json_kv_bool("live_ai_available", self.triage_demo.has_live_ai_key()),
         bm_json.encode.json_kv_raw("capabilities", bm_json.encode.csv_to_json_array("io,env,net,crypto,rand,secret.expose,ai.decide,ai.answer")),
     ]);
+}
+
+@intent("Build a non-cacheable 302 Found redirect response with sanitized Location header")
+fn rt_redirect_302(location: Str) -> HttpResponse {
+    var hdrs: Map<Str, Str> = Map.new<Str, Str>();
+    hdrs.insert("location", location.replace("\r", "").replace("\n", ""));
+    hdrs.insert("cache-control", "no-store");
+    hdrs.insert("x-content-type-options", "nosniff");
+    return HttpResponse { status: 302, headers: hdrs, body: "" };
+}
+
+@intent("Emit a page_view telemetry log and return the rendered HTML response")
+fn rt_log_page(req: HttpRequest, html: Str) -> HttpResponse {
+    let _ = self.telemetry.emit_request_log("page_view", req, 200);
+    return bm_web_kit.http.respond_html(html, "public, max-age=60, s-maxage=600");
+}
+
+@intent("Emit an agent_funnel telemetry log, optionally forward to Umami, and return the response")
+fn rt_log_funnel(req: HttpRequest, path: Str, resp: HttpResponse) -> HttpResponse {
+    let info = self.telemetry.emit_request_log("agent_funnel", req, resp.status);
+    let _ = self.umami.maybe_forward_agent_event(req, path, info);
+    return resp;
+}
+
+@intent("Emit an api_call telemetry log and return the API response")
+fn rt_log_api(req: HttpRequest, resp: HttpResponse) -> HttpResponse {
+    let _ = self.telemetry.emit_request_log("api_call", req, resp.status);
+    return resp;
 }
 
 @intent("Serve gate analyzer results as HTML fragment or JSON")
@@ -87,7 +115,7 @@ fn rt_handle_verify(raw_path: Str, body: Untrusted<Str>) -> HttpResponse {
     return bm_web_kit.http.http_response(status, "application/json; charset=utf-8", rep.json);
 }
 
-@intent("Dispatch every HTTP request for bitmunk.ai across HTML, llms.txt, assets, and API routes")
+@intent("Dispatch every HTTP request for bitmunk.ai across HTML, funnel redirects, Umami proxy, assets, and API routes")
 pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
     let path = bm_web_kit.url.strip_query(req.path);
     let is_get = bm_web_kit.http.is_get_or_head(req.method);
@@ -95,19 +123,31 @@ pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
         return bm_web_kit.http.respond_no_content();
     }
     if is_get && (path == "/" || path == "/index.html") {
-        return bm_web_kit.http.respond_html(self.page_html.render_index_html(), "public, max-age=60, s-maxage=600");
+        return rt_log_page(req, self.page_html.render_index_html());
     }
     if is_get && path == "/compare" {
-        return bm_web_kit.http.respond_html(self.page_html.render_compare_html(), "public, max-age=60, s-maxage=600");
+        return rt_log_page(req, self.page_html.render_compare_html());
     }
     if is_get && path == "/benchmarks" {
-        return bm_web_kit.http.respond_html(self.page_html.render_benchmarks_html(), "public, max-age=60, s-maxage=600");
+        return rt_log_page(req, self.page_html.render_benchmarks_html());
     }
     if is_get && path == "/under-the-hood" {
-        return bm_web_kit.http.respond_html(self.page_html.render_under_the_hood_html(), "public, max-age=60, s-maxage=600");
+        return rt_log_page(req, self.page_html.render_under_the_hood_html());
     }
     if is_get && path == "/llms.txt" {
-        return bm_web_kit.http.respond_text(self.page_html.render_site_llms_txt(), "public, max-age=300, s-maxage=3600");
+        return rt_log_funnel(req, path, bm_web_kit.http.respond_text(self.page_html.render_site_llms_txt(), "public, max-age=60, s-maxage=0"));
+    }
+    if is_get && path == "/skill.md" {
+        return rt_log_funnel(req, path, rt_redirect_302("https://raw.githubusercontent.com/bitmunk-ai/bitmunk/main/skill/SKILL.md"));
+    }
+    if is_get && path == "/install.sh" {
+        return rt_log_funnel(req, path, rt_redirect_302("https://github.com/bitmunk-ai/bitmunk/releases/latest/download/install.sh"));
+    }
+    if is_get && path == "/a/s.js" {
+        return self.umami.handle_umami_script();
+    }
+    if req.method == "POST" && path == "/a/api/send" {
+        return self.umami.handle_umami_send(req);
     }
     if is_get && path == "/styles.css" {
         return bm_web_kit.http.respond_css(self.styles_base.styles_base_css() + self.styles_sections.styles_sections_css() + self.styles_interactive.styles_interactive_css());
@@ -122,18 +162,33 @@ pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
     if req.method == "GET" && path == "/api/runtime" {
         return bm_web_kit.http.http_response(200, "application/json; charset=utf-8", rt_build_runtime_json());
     }
-    if req.method == "POST" && path == "/api/demo/check" { return rt_handle_check(req.path, req.body); }
-    if req.method == "POST" && path == "/api/demo/triage" { return rt_handle_triage(req.path, req.body); }
-    if req.method == "GET" && path == "/api/acorn/packages" { return rt_handle_pkg_list(req.path); }
-    if req.method == "GET" && path == "/api/acorn/package" { return rt_handle_pkg_detail(req.path); }
-    if req.method == "POST" && path == "/api/acorn/verify" { return rt_handle_verify(req.path, req.body); }
+    if req.method == "POST" && path == "/api/demo/check" { return rt_log_api(req, rt_handle_check(req.path, req.body)); }
+    if req.method == "POST" && path == "/api/demo/triage" { return rt_log_api(req, rt_handle_triage(req.path, req.body)); }
+    if req.method == "GET" && path == "/api/acorn/packages" { return rt_log_api(req, rt_handle_pkg_list(req.path)); }
+    if req.method == "GET" && path == "/api/acorn/package" { return rt_log_api(req, rt_handle_pkg_detail(req.path)); }
+    if req.method == "POST" && path == "/api/acorn/verify" { return rt_log_api(req, rt_handle_verify(req.path, req.body)); }
     return bm_web_kit.http.http_response(404, "application/json; charset=utf-8", bm_json.encode.json_error("E_NOT_FOUND", "route not found"));
 }
 
-test "router serves html subpages, llms.txt, assets, runtime, JSON APIs, HTML fragments, and 404" {
+@intent("Mock upstream Umami responses for router proxy integration tests")
+fn rt_mock_umami_upstream(req: HttpRequest) -> HttpResponse {
+    if req.method == "GET" && req.path.ends_with("/script.js") {
+        return bm_web_kit.http.http_response(200, "application/javascript; charset=utf-8", "window.umami={track:function(){}};");
+    }
+    if req.method == "POST" && req.path.ends_with("/api/send") {
+        return bm_web_kit.http.http_response(200, "application/json; charset=utf-8", "{\"cache\":\"ok-1\"}");
+    }
+    return bm_web_kit.http.http_response(404, "text/plain; charset=utf-8", "not found");
+}
+
+test "router serves html subpages, llms.txt, assets, runtime, JSON APIs, HTML fragments, and 404" with mock {
+    io => .Silent,
+    env => { "UMAMI_WEBSITE_ID": "" },
+} {
     let idx = handle_http_request(bm_web_kit.http.http_test_req("GET", "/", ""));
     assert(idx.body.contains("<!DOCTYPE html>"));
     assert(idx.body.contains("Built for when machines write the code"));
+    assert(!idx.body.contains("/a/s.js"));
     assert_eq(idx.headers.get("cache-control").unwrap_or(""), "public, max-age=60, s-maxage=600");
     let cmp = handle_http_request(bm_web_kit.http.http_test_req("GET", "/compare", ""));
     assert(cmp.status == 200 && cmp.body.contains("Blood") && cmp.body.contains("Rattle"));
@@ -144,7 +199,10 @@ test "router serves html subpages, llms.txt, assets, runtime, JSON APIs, HTML fr
     let llms = handle_http_request(bm_web_kit.http.http_test_req("GET", "/llms.txt", ""));
     assert_eq(llms.status, 200);
     assert_eq(llms.headers.get("content-type").unwrap_or(""), "text/plain; charset=utf-8");
+    assert_eq(llms.headers.get("cache-control").unwrap_or(""), "public, max-age=60, s-maxage=0");
     assert(llms.body.contains("943,410"));
+    assert(llms.body.contains("https://bitmunk.ai/skill.md"));
+    assert(llms.body.contains("https://bitmunk.ai/install.sh"));
     let css = handle_http_request(bm_web_kit.http.http_test_req("GET", "/styles.css", ""));
     assert(css.headers.get("content-type").unwrap_or("").contains("text/css"));
     let js = handle_http_request(bm_web_kit.http.http_test_req("GET", "/app.js", ""));
@@ -158,6 +216,8 @@ test "router serves html subpages, llms.txt, assets, runtime, JSON APIs, HTML fr
     assert_eq(handle_http_request(bm_web_kit.http.http_test_req("OPTIONS", "/api/demo/triage", "")).status, 204);
     assert_eq(handle_http_request(bm_web_kit.http.http_test_req("GET", "/favicon.ico", "")).status, 204);
     assert_eq(handle_http_request(bm_web_kit.http.http_test_req("HEAD", "/styles.css", "")).status, 200);
+    assert_eq(handle_http_request(bm_web_kit.http.http_test_req("GET", "/a/s.js", "")).status, 404);
+    assert_eq(handle_http_request(bm_web_kit.http.http_test_req("POST", "/a/api/send", "{\"type\":\"event\"}")).status, 204);
 
     let tr_body = "{\"customer_name\":\"Bob\",\"customer_email\":\"bob@example.com\",\"subject\":\"Invoice\",\"message\":\"Need refund\",\"amount\":\"50.00\",\"mode\":\"sandbox\"}";
     assert(handle_http_request(bm_web_kit.http.http_test_req("POST", "/api/demo/triage", tr_body)).body.contains("\"queue\":\"billing\""));
@@ -183,4 +243,50 @@ test "router serves html subpages, llms.txt, assets, runtime, JSON APIs, HTML fr
     assert(handle_http_request(bm_web_kit.http.http_test_req("POST", "/api/acorn/verify?format=html", ver_body)).headers.get("content-type").unwrap_or("").contains("text/html"));
     let miss = handle_http_request(bm_web_kit.http.http_test_req("GET", "/nope", ""));
     assert(miss.status == 404 && miss.body.contains("E_NOT_FOUND"));
+}
+
+test "router tracks funnel redirects, logs telemetry JSON, and proxies Umami when configured" with mock {
+    io => .Capture,
+    env => {
+        "UMAMI_WEBSITE_ID": "site-1234",
+        "UMAMI_UPSTREAM": "https://umami.example.test",
+        "UMAMI_SERVER_EVENTS": "1",
+    },
+    http => rt_mock_umami_upstream,
+} {
+    var hdrs: Map<Str, Str> = Map.new<Str, Str>();
+    hdrs.insert("User-Agent", "Claude-User/1.0");
+    hdrs.insert("X-Country-Code", "US");
+    let sk = handle_http_request(bm_web_kit.http.http_test_req_hdrs("GET", "/skill.md", hdrs, ""));
+    assert_eq(sk.status, 302);
+    assert_eq(sk.headers.get("location").unwrap_or(""), "https://raw.githubusercontent.com/bitmunk-ai/bitmunk/main/skill/SKILL.md");
+    assert_eq(sk.headers.get("cache-control").unwrap_or(""), "no-store");
+
+    var curl_hdrs: Map<Str, Str> = Map.new<Str, Str>();
+    curl_hdrs.insert("User-Agent", "curl/8.6.0");
+    let inst = handle_http_request(bm_web_kit.http.http_test_req_hdrs("GET", "/install.sh", curl_hdrs, ""));
+    assert_eq(inst.status, 302);
+    assert_eq(inst.headers.get("location").unwrap_or(""), "https://github.com/bitmunk-ai/bitmunk/releases/latest/download/install.sh");
+    assert_eq(inst.headers.get("cache-control").unwrap_or(""), "no-store");
+
+    let idx = handle_http_request(bm_web_kit.http.http_test_req("GET", "/", ""));
+    assert(idx.body.contains("<script defer src=\"/a/s.js\" data-website-id=\"site-1234\" data-host-url=\"/a\"></script>"));
+
+    let script = handle_http_request(bm_web_kit.http.http_test_req("GET", "/a/s.js", ""));
+    assert_eq(script.status, 200);
+    assert_eq(script.headers.get("cache-control").unwrap_or(""), "public, max-age=3600, s-maxage=3600");
+    assert(script.body.contains("window.umami"));
+
+    let send = handle_http_request(bm_web_kit.http.http_test_req("POST", "/a/api/send", "{\"type\":\"event\"}"));
+    assert_eq(send.status, 200);
+    assert_eq(send.headers.get("cache-control").unwrap_or(""), "no-store");
+    assert(send.body.contains("\"cache\":\"ok-1\""));
+
+    let logs = test_stdout();
+    assert(logs.contains("\"event\":\"agent_funnel\""));
+    assert(logs.contains("\"path\":\"/skill.md\""));
+    assert(logs.contains("\"agent_family\":\"claude\""));
+    assert(logs.contains("\"path\":\"/install.sh\""));
+    assert(logs.contains("\"agent_family\":\"curl\""));
+    assert(logs.contains("\"event\":\"page_view\""));
 }

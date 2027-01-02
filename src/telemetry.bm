@@ -1,0 +1,356 @@
+module site.telemetry uses { io, env }
+
+@intent("Structured caller classification derived from incoming HTTP request headers and query parameters")
+pub struct CallerInfo {
+    @desc("High-level caller class: ai_agent, cli_agent, bot, agent_browser, human_browser, headless_or_agent, script_or_agent, or unknown")
+    pub caller_class: Str,
+    @desc("Normalized User-Agent family such as claude, openai, perplexity, google_ai, apple_ai, cursor_ide, curl, python, node, go, browser, bot, or unknown")
+    pub agent_family: Str,
+    @desc("Requested site mode from ?mode= query parameter: agent, human, or default")
+    pub mode: Str,
+    @desc("Sanitized country header from x-country-code or cf-ipcountry when present")
+    pub country: Str,
+    @desc("Low-cardinality Accept header category")
+    pub accept_kind: Str,
+    @desc("Sanitized User-Agent prefix bounded for single-line structured logging")
+    pub ua_prefix: Str,
+    @desc("True when browser Sec-Fetch-Mode or Sec-Ch-Ua headers were present")
+    pub has_sec_fetch: Bool,
+}
+
+@intent("Strip ASCII control bytes from an untrusted header value and bound its byte length on a UTF-8 boundary")
+pub fn sanitize_header_val(raw: Str, max_len: Int) -> Str {
+    let trimmed = raw.trim();
+    let src = Bytes.from_str(trimmed);
+    let n = src.len();
+    let cap = if max_len < 0 { 0 } else { max_len };
+    let out = ByteBuf.new();
+    var i = 0;
+    while i < n {
+        let b = src.byte_at(i).unwrap_or(-1);
+        if b >= 32 && b != 127 {
+            let is_lead = b < 128 || b >= 192;
+            if is_lead && out.len() >= cap {
+                break;
+            }
+            if out.len() < cap || !is_lead {
+                out.push_byte(b);
+            }
+        }
+        i = i + 1;
+    }
+    return out.finish().to_str().trim();
+}
+
+@intent("Read, validate, and sanitize a lowercased untrusted request header bounded to max_len bytes")
+pub fn read_clean_header(req: HttpRequest, name: Str, max_len: Int) -> Str {
+    return match bm_web_kit.http.req_header(req, name) {
+        .Some(u) => sanitize_header_val(Untrusted.validate(u).unwrap_or(""), max_len),
+        .None => "",
+    };
+}
+
+@intent("Classify a User-Agent string into a normalized AI agent, CLI, bot, browser, or unknown family")
+pub fn classify_agent_family(ua_raw: Str) -> Str {
+    let ua = bm_web_kit.url.to_lower(ua_raw.trim());
+    if ua == "" {
+        return "unknown";
+    }
+    if ua.contains("claudebot") || ua.contains("claude-web") || ua.contains("claude-user") || ua.contains("anthropic") || ua.contains("claude/") {
+        return "claude";
+    }
+    if ua.contains("gptbot") || ua.contains("chatgpt-user") || ua.contains("oai-searchbot") || ua.contains("openai") || ua.contains("chatgpt") {
+        return "openai";
+    }
+    if ua.contains("perplexitybot") || ua.contains("perplexity") {
+        return "perplexity";
+    }
+    if ua.contains("google-extended") || ua.contains("googleother") || ua.contains("google-cloudvertexbot") || ua.contains("gemini") {
+        return "google_ai";
+    }
+    if ua.contains("applebot") {
+        return "apple_ai";
+    }
+    if ua.contains("cursor/") || ua.contains("cursor-") || ua.contains("cursoride") {
+        return "cursor_ide";
+    }
+    if ua.starts_with("curl/") || ua.contains(" curl/") || ua == "curl" {
+        return "curl";
+    }
+    if ua.contains("python-requests") || ua.contains("python-urllib") || ua.contains("python-httpx") || ua.contains("httpx/") || ua.contains("aiohttp") || ua.contains("python/") {
+        return "python";
+    }
+    if ua.contains("undici") || ua.contains("node-fetch") || ua.contains("axios/") || ua.contains("node/") {
+        return "node";
+    }
+    if ua.contains("go-http-client") {
+        return "go";
+    }
+    if ua.contains("bot") || ua.contains("crawler") || ua.contains("spider") || ua.contains("wget/") || ua.contains("httpie") || ua.contains("slurp") || ua.contains("facebookexternalhit") || ua.contains("twitterbot") || ua.contains("linkedinbot") || ua.contains("bytespider") || ua.contains("meta-externalagent") {
+        return "bot";
+    }
+    if ua.contains("mozilla/5.0") && (ua.contains("chrome/") || ua.contains("firefox/") || ua.contains("safari/") || ua.contains("edg/")) {
+        return "browser";
+    }
+    return "unknown";
+}
+
+@intent("Summarize an HTTP Accept header into a low-cardinality category")
+fn tm_accept_kind(accept_raw: Str) -> Str {
+    let a = bm_web_kit.url.to_lower(accept_raw.trim());
+    if a == "" {
+        return "none";
+    }
+    if a.contains("text/markdown") {
+        return "markdown";
+    }
+    if a.contains("text/html") {
+        return "html";
+    }
+    if a.contains("application/json") {
+        return "json";
+    }
+    if a.contains("text/plain") {
+        return "text";
+    }
+    if a.contains("*/*") {
+        return "any";
+    }
+    return "other";
+}
+
+@intent("Extract an uppercase country code from CDN or proxy geo headers without storing client IPs")
+fn tm_country_code(req: HttpRequest) -> Str {
+    let c1 = read_clean_header(req, "x-country-code", 8);
+    if c1 != "" {
+        return c1.to_upper();
+    }
+    let c2 = read_clean_header(req, "cf-ipcountry", 8);
+    if c2 != "" {
+        return c2.to_upper();
+    }
+    let c3 = read_clean_header(req, "x-appengine-country", 8);
+    return c3.to_upper();
+}
+
+@intent("Determine high-level caller class from agent family, Sec-Fetch metadata, Accept kind, and requested mode")
+fn tm_resolve_caller_class(family: Str, has_sec_fetch: Bool, accept_kind: Str, mode: Str) -> Str {
+    if family == "claude" || family == "openai" || family == "perplexity" || family == "google_ai" || family == "apple_ai" || family == "cursor_ide" {
+        return "ai_agent";
+    }
+    if family == "curl" || family == "python" || family == "node" || family == "go" {
+        return "cli_agent";
+    }
+    if family == "bot" {
+        return "bot";
+    }
+    if family == "browser" {
+        if mode == "agent" {
+            return "agent_browser";
+        }
+        if has_sec_fetch {
+            return "human_browser";
+        }
+        return "headless_or_agent";
+    }
+    if mode == "agent" || accept_kind == "markdown" || accept_kind == "text" || accept_kind == "json" {
+        return "script_or_agent";
+    }
+    return "unknown";
+}
+
+@intent("Inspect request headers and query parameters to classify human, browser, CLI, and AI agent callers")
+pub fn classify_caller(req: HttpRequest) -> CallerInfo {
+    let ua = read_clean_header(req, "user-agent", 256);
+    let ua_prefix = sanitize_header_val(ua, 120);
+    let family = classify_agent_family(ua);
+    let accept_kind = tm_accept_kind(read_clean_header(req, "accept", 160));
+    let sec_fetch = read_clean_header(req, "sec-fetch-mode", 32);
+    let sec_ch_ua = read_clean_header(req, "sec-ch-ua", 120);
+    let has_sec_fetch = sec_fetch != "" || sec_ch_ua != "";
+    let mode_q = bm_web_kit.url.to_lower(bm_web_kit.url.query_param(req.path, "mode").trim());
+    let mode = if mode_q == "agent" { "agent" } else if mode_q == "human" { "human" } else { "default" };
+    let country = tm_country_code(req);
+    let caller_class = tm_resolve_caller_class(family, has_sec_fetch, accept_kind, mode);
+    return CallerInfo {
+        caller_class: caller_class,
+        agent_family: family,
+        mode: mode,
+        country: country,
+        accept_kind: accept_kind,
+        ua_prefix: ua_prefix,
+        has_sec_fetch: has_sec_fetch,
+    };
+}
+
+@intent("Encode a single-line Google Cloud Logging structured JSON telemetry event with zero secrets")
+pub fn format_telemetry_log(event: Str, path: Str, method: Str, status: Int, info: CallerInfo) -> Str {
+    return bm_json.encode.json_object([
+        bm_json.encode.json_kv_str("severity", "INFO"),
+        bm_json.encode.json_kv_str("log_type", "bitmunk_telemetry"),
+        bm_json.encode.json_kv_str("event", event),
+        bm_json.encode.json_kv_str("method", method),
+        bm_json.encode.json_kv_str("path", path),
+        bm_json.encode.json_kv_int("status", status),
+        bm_json.encode.json_kv_str("caller_class", info.caller_class),
+        bm_json.encode.json_kv_str("agent_family", info.agent_family),
+        bm_json.encode.json_kv_str("mode", info.mode),
+        bm_json.encode.json_kv_bool("has_sec_fetch", info.has_sec_fetch),
+        bm_json.encode.json_kv_str("country", info.country),
+        bm_json.encode.json_kv_str("accept_kind", info.accept_kind),
+        bm_json.encode.json_kv_str("ua_prefix", info.ua_prefix),
+    ]);
+}
+
+@intent("Classify the incoming request, print a structured JSON telemetry line to stdout, and return CallerInfo")
+pub fn emit_request_log(event: Str, req: HttpRequest, status: Int) -> CallerInfo {
+    let info = classify_caller(req);
+    let clean_path = bm_web_kit.url.strip_query(req.path);
+    println(format_telemetry_log(event, clean_path, req.method, status, info));
+    return info;
+}
+
+@intent("Validate that a configured Umami website ID contains only safe ASCII identifier characters")
+pub fn is_valid_umami_id(raw: Str) -> Bool {
+    let trimmed = raw.trim();
+    let bs = Bytes.from_str(trimmed);
+    let n = bs.len();
+    if n < 1 || n > 128 {
+        return false;
+    }
+    var i = 0;
+    while i < n {
+        let b = bs.byte_at(i).unwrap_or(-1);
+        let ok_num = b >= 48 && b <= 57;
+        let ok_upper = b >= 65 && b <= 90;
+        let ok_lower = b >= 97 && b <= 122;
+        let ok_sep = b == 45 || b == 95;
+        if !ok_num && !ok_upper && !ok_lower && !ok_sep {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
+@intent("Load and validate the optional UMAMI_WEBSITE_ID environment variable or return empty string")
+pub fn umami_website_id() -> Str {
+    return match env.get("UMAMI_WEBSITE_ID") {
+        .Some(v) => {
+            let t = v.trim();
+            yield if is_valid_umami_id(t) { t } else { "" };
+        },
+        .None => "",
+    };
+}
+
+@intent("Render the first-party proxied Umami script tag when UMAMI_WEBSITE_ID is configured")
+pub fn umami_script_tag() -> Str {
+    let wid = umami_website_id();
+    if wid == "" {
+        return "";
+    }
+    return "<script defer src=\"/a/s.js\" data-website-id=\"" + bm_web_kit.html.escape_attr(wid) + "\" data-host-url=\"/a\"></script>";
+}
+
+test "classify_agent_family recognizes AI agents, CLIs, bots, browsers, and unknown" {
+    assert_eq(classify_agent_family("ClaudeBot/1.0 (+https://anthropic.com)"), "claude");
+    assert_eq(classify_agent_family("Claude-User/1.0"), "claude");
+    assert_eq(classify_agent_family("Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0"), "openai");
+    assert_eq(classify_agent_family("GPTBot/1.2"), "openai");
+    assert_eq(classify_agent_family("PerplexityBot/1.0"), "perplexity");
+    assert_eq(classify_agent_family("Google-Extended"), "google_ai");
+    assert_eq(classify_agent_family("Applebot-Extended/0.1"), "apple_ai");
+    assert_eq(classify_agent_family("Cursor/0.45.0"), "cursor_ide");
+    assert_eq(classify_agent_family("curl/8.5.0"), "curl");
+    assert_eq(classify_agent_family("python-requests/2.32.3"), "python");
+    assert_eq(classify_agent_family("undici"), "node");
+    assert_eq(classify_agent_family("Go-http-client/2.0"), "go");
+    assert_eq(classify_agent_family("Mozilla/5.0 (compatible; DuckDuckBot/1.0)"), "bot");
+    assert_eq(classify_agent_family("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"), "browser");
+    assert_eq(classify_agent_family(""), "unknown");
+    assert_eq(classify_agent_family("CustomFetcher"), "unknown");
+}
+
+test "classify_caller and emit_request_log emit safe single-line JSON without secrets" with mock {
+    io => .Capture,
+} {
+    var hdrs_human: Map<Str, Str> = Map.new<Str, Str>();
+    hdrs_human.insert("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36");
+    hdrs_human.insert("Accept", "text/html,application/xhtml+xml");
+    hdrs_human.insert("Sec-Fetch-Mode", "navigate");
+    hdrs_human.insert("X-Country-Code", "us");
+    let req_h = bm_web_kit.http.http_test_req_hdrs("GET", "/?secret=topsecret", hdrs_human, "");
+    let info_h = emit_request_log("page_view", req_h, 200);
+    assert_eq(info_h.caller_class, "human_browser");
+    assert_eq(info_h.agent_family, "browser");
+    assert_eq(info_h.country, "US");
+    assert(info_h.has_sec_fetch);
+    assert_eq(info_h.accept_kind, "html");
+    let out = test_stdout();
+    assert(out.contains("\"log_type\":\"bitmunk_telemetry\""));
+    assert(out.contains("\"caller_class\":\"human_browser\""));
+    assert(out.contains("\"country\":\"US\""));
+    assert(!out.contains("topsecret"));
+
+    var hdrs_headless: Map<Str, Str> = Map.new<Str, Str>();
+    hdrs_headless.insert("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0.0.0\r\nInjected: 1");
+    hdrs_headless.insert("Accept", "text/html");
+    hdrs_headless.insert("CF-IPCountry", "de");
+    let info_hl = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/", hdrs_headless, ""));
+    assert_eq(info_hl.caller_class, "headless_or_agent");
+    assert(!info_hl.has_sec_fetch);
+    assert_eq(info_hl.country, "DE");
+    assert(!info_hl.ua_prefix.contains("\n"));
+
+    var hdrs_agent_mode: Map<Str, Str> = Map.new<Str, Str>();
+    hdrs_agent_mode.insert("User-Agent", "Mozilla/5.0 (Macintosh) Safari/605.1.15");
+    hdrs_agent_mode.insert("Sec-Ch-Ua", "\"Safari\"");
+    let info_am = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/?mode=agent", hdrs_agent_mode, ""));
+    assert_eq(info_am.caller_class, "agent_browser");
+    assert_eq(info_am.mode, "agent");
+
+    var hdrs_claude: Map<Str, Str> = Map.new<Str, Str>();
+    hdrs_claude.insert("User-Agent", "Claude-User/1.0");
+    hdrs_claude.insert("Accept", "text/markdown, text/plain");
+    let info_cl = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/skill.md", hdrs_claude, ""));
+    assert_eq(info_cl.caller_class, "ai_agent");
+    assert_eq(info_cl.agent_family, "claude");
+    assert_eq(info_cl.accept_kind, "markdown");
+
+    var hdrs_curl: Map<Str, Str> = Map.new<Str, Str>();
+    hdrs_curl.insert("User-Agent", "curl/8.7.1");
+    hdrs_curl.insert("Accept", "*/*");
+    let info_cu = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/install.sh", hdrs_curl, ""));
+    assert_eq(info_cu.caller_class, "cli_agent");
+    assert_eq(info_cu.agent_family, "curl");
+    assert_eq(info_cu.accept_kind, "any");
+
+    var hdrs_script: Map<Str, Str> = Map.new<Str, Str>();
+    hdrs_script.insert("Accept", "application/json");
+    let info_sc = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/llms.txt", hdrs_script, ""));
+    assert_eq(info_sc.caller_class, "script_or_agent");
+    assert_eq(info_sc.accept_kind, "json");
+}
+
+test "umami website id validation and script tag respect env config" with mock {
+    env => { "UMAMI_WEBSITE_ID": "a1b2c3d4-e5f6-7890-abcd-ef1234567890" },
+} {
+    assert(is_valid_umami_id("a1b2c3d4-e5f6-7890-abcd-ef1234567890"));
+    assert(!is_valid_umami_id(""));
+    assert(!is_valid_umami_id("bad\"id><script>"));
+    assert_eq(umami_website_id(), "a1b2c3d4-e5f6-7890-abcd-ef1234567890");
+    assert_eq(
+        umami_script_tag(),
+        "<script defer src=\"/a/s.js\" data-website-id=\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\" data-host-url=\"/a\"></script>",
+    );
+    assert_eq(sanitize_header_val("  hello\r\nworld  ", 5), "hello");
+    assert_eq(sanitize_header_val("  a\r\nb  ", 16), "ab");
+}
+
+test "umami script tag stays dormant when UMAMI_WEBSITE_ID is unset" with mock {
+    env => { "UMAMI_WEBSITE_ID": "" },
+} {
+    assert_eq(umami_website_id(), "");
+    assert_eq(umami_script_tag(), "");
+}

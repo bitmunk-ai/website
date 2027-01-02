@@ -27,7 +27,18 @@ acorn test . --json
 - `GET /compare` — Side-by-side comparison vs. Blood (Anomaly/OpenCode), Rattle (Anthropic), Python/JS, Go/Rust, and container footprint bars
 - `GET /benchmarks` — 6-language interactive throughput, tail latency, memory, and LLM token benchmarks
 - `GET /under-the-hood` — 6 language pillars, 3-layer security & TCB, `Stage 2 == 3` self-hosting trace, and CLI/HTTP API reference
-- `GET /llms.txt` — Machine-readable index for coding agents covering all pages, CLI commands, and API routes
+- `GET /llms.txt` — Machine-readable index for coding agents (`Cache-Control: public, max-age=60, s-maxage=0`)
+- `GET /skill.md` — Tracked `302` redirect (`Cache-Control: no-store`) to canonical `SKILL.md`
+- `GET /install.sh` — Tracked `302` redirect (`Cache-Control: no-store`) to the latest Bitmunk installer
+
+### Analytics Proxy & Telemetry
+- `GET /a/s.js` — First-party Umami tracker script proxy (proxies `<UMAMI_UPSTREAM>/script.js` with 1h cache when `UMAMI_WEBSITE_ID` is set; returns `404` when unset)
+- `POST /a/api/send` — First-party Umami event beacon proxy (`Cache-Control: no-store`, forwards `User-Agent`, `X-Forwarded-For`, `Accept-Language`, and `X-Umami-Cache`; returns `204` when unset or on upstream failure)
+- **Environment variables:**
+  - `UMAMI_WEBSITE_ID` — Optional Umami website UUID. When unset or empty, script injection and proxy routes stay cleanly dormant.
+  - `UMAMI_UPSTREAM` — Optional Umami upstream base URL (default: `https://cloud.umami.is`).
+  - `UMAMI_SERVER_EVENTS` — Optional (`1`/`true`) to also forward server-side `/llms.txt`, `/skill.md`, and `/install.sh` hits to Umami `/api/send` with graceful fallback.
+- **Structured Agent Logs (Google Cloud Logging):** HTML pages, funnel routes (`/llms.txt`, `/skill.md`, `/install.sh`), and `/api/demo/*` & `/api/acorn/*` endpoints emit single-line JSON telemetry to stdout (`log_type: "bitmunk_telemetry"`, `event`, `path`, `status`, `caller_class`, `agent_family`, `mode`, `has_sec_fetch`, `country`, `accept_kind`, `ua_prefix`) with zero secrets or query-string leakage.
 
 ### API & Health
 - `GET /health` & `GET /healthz` — Liveness probe (`"engine":"Bitmunk 0.6.1"`)

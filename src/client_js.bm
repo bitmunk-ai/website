@@ -21,35 +21,41 @@ fn cj_presets_js() -> Str {
     ]);
 }
 
-@intent("Emit thin declarative site controller delegating HTML rendering to server fragments")
+@intent("Emit thin declarative site controller delegating HTML rendering to server fragments with guarded Umami event hooks")
 fn cj_controller_js() -> Str {
     return bm_web_kit.url.join_chunks([
         "const explorerState={q:'',cap:'all',aiFree:false,selected:'bmdock'};\n",
+        "let modeTrackReady=false;\n",
+        "function trackEv(name,data){try{if(window.umami&&typeof window.umami.track==='function'){if(data){window.umami.track(name,data);}else{window.umami.track(name);}}}catch(err){console.warn(err);}}\n",
+        "function classifyCopyTarget(sel){if(sel==='#cmd-qs-prompt')return 'agent_prompt';if(sel==='#cmd-qs-cli')return 'install_cli';if(sel==='#cmd-qs-dock')return 'bmdock';if(sel==='#arch-cmd')return 'arch_trace';return 'other';}\n",
+        "function classifyOutbound(href){if(!href)return '';if(href.indexOf('/skill.md')!==-1||href.indexOf('SKILL.md')!==-1)return 'skill_md';if(href.indexOf('/install.sh')!==-1||href.indexOf('install.sh')!==-1)return 'install_sh';if(href.indexOf('MANIFESTO.md')!==-1)return 'manifesto';if(href.indexOf('acorns.bitmunk.ai')!==-1)return 'acorn_registry';if(href.indexOf('github.com/bitmunk-ai/bitmunk/releases')!==-1)return 'releases';if(href.indexOf('github.com/bitmunk-ai/')!==-1)return 'github';return '';}\n",
         "function postJson(url,body){return {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};}\n",
         "async function refreshJson(url,body,preEl){if(!preEl||preEl.classList.contains('hidden'))return;try{const r=await fetch(url,postJson(url,body));preEl.textContent=JSON.stringify(await r.json(),null,2);}catch(err){console.warn(err);preEl.textContent='Could not load JSON response.';}}\n",
-        "async function runCheck(){const ed=document.getElementById('gate-editor');const resEl=document.getElementById('gate-result');const latEl=document.getElementById('gate-latency');const preEl=document.getElementById('gate-raw-json');const btn=document.getElementById('btn-run-check');if(!ed||!resEl)return;if(btn)btn.disabled=true;try{const body={code:ed.value};await window.bmFetchHtml('/api/demo/check?format=html',postJson('/api/demo/check',body),resEl,latEl);await refreshJson('/api/demo/check',body,preEl);}finally{if(btn)btn.disabled=false;}}\n",
+        "async function runCheck(userTriggered){const ed=document.getElementById('gate-editor');const resEl=document.getElementById('gate-result');const latEl=document.getElementById('gate-latency');const preEl=document.getElementById('gate-raw-json');const btn=document.getElementById('btn-run-check');if(!ed||!resEl)return;if(userTriggered)trackEv('workbench_run',{tool:'check'});if(btn)btn.disabled=true;try{const body={code:ed.value};await window.bmFetchHtml('/api/demo/check?format=html',postJson('/api/demo/check',body),resEl,latEl);await refreshJson('/api/demo/check',body,preEl);}finally{if(btn)btn.disabled=false;}}\n",
         "function readTriageBody(){return {customer_name:document.getElementById('t-name').value,customer_email:document.getElementById('t-email').value,subject:document.getElementById('t-subject').value,message:document.getElementById('t-message').value,amount:document.getElementById('t-amount').value,mode:document.getElementById('t-mode').value};}\n",
         "function fillTriage(p){const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v;};set('t-name',p.name);set('t-email',p.email);set('t-amount',p.amount);set('t-subject',p.subject);set('t-message',p.message);}\n",
-        "async function runTriage(){if(!document.getElementById('t-name'))return;const resEl=document.getElementById('triage-result');const latEl=document.getElementById('triage-latency');const preEl=document.getElementById('triage-raw-json');const btn=document.getElementById('btn-run-triage');if(!resEl)return;if(btn)btn.disabled=true;try{const body=readTriageBody();await window.bmFetchHtml('/api/demo/triage?format=html',postJson('/api/demo/triage',body),resEl,latEl);await refreshJson('/api/demo/triage',body,preEl);}finally{if(btn)btn.disabled=false;}}\n",
-        "async function runPolicyVerify(){const out=document.getElementById('verify-output');if(!out||!explorerState.selected)return;const allow=Array.from(document.querySelectorAll('.allow-cap:checked')).map((el)=>el.value).join(',');const hash=(document.getElementById('verify-hash')||{}).value||'';await window.bmFetchHtml('/api/acorn/verify?format=html',postJson('/api/acorn/verify',{package_name:explorerState.selected,allow_uses:allow,lock_hash:hash}),out,null);}\n",
-        "async function loadPackageDetail(name){const pane=document.getElementById('pkg-detail');if(!pane||!name)return;explorerState.selected=name;await window.bmFetchHtml('/api/acorn/package?format=html&name='+encodeURIComponent(name),{},pane,null);await runPolicyVerify();}\n",
+        "async function runTriage(userTriggered){if(!document.getElementById('t-name'))return;const resEl=document.getElementById('triage-result');const latEl=document.getElementById('triage-latency');const preEl=document.getElementById('triage-raw-json');const btn=document.getElementById('btn-run-triage');if(!resEl)return;if(userTriggered)trackEv('workbench_run',{tool:'triage'});if(btn)btn.disabled=true;try{const body=readTriageBody();await window.bmFetchHtml('/api/demo/triage?format=html',postJson('/api/demo/triage',body),resEl,latEl);await refreshJson('/api/demo/triage',body,preEl);}finally{if(btn)btn.disabled=false;}}\n",
+        "async function runPolicyVerify(userTriggered){const out=document.getElementById('verify-output');if(!out||!explorerState.selected)return;if(userTriggered)trackEv('workbench_run',{tool:'acorn_verify'});const allow=Array.from(document.querySelectorAll('.allow-cap:checked')).map((el)=>el.value).join(',');const hash=(document.getElementById('verify-hash')||{}).value||'';await window.bmFetchHtml('/api/acorn/verify?format=html',postJson('/api/acorn/verify',{package_name:explorerState.selected,allow_uses:allow,lock_hash:hash}),out,null);}\n",
+        "async function loadPackageDetail(name){const pane=document.getElementById('pkg-detail');if(!pane||!name)return;explorerState.selected=name;await window.bmFetchHtml('/api/acorn/package?format=html&name='+encodeURIComponent(name),{},pane,null);await runPolicyVerify(false);}\n",
         "async function loadPackages(){const list=document.getElementById('pkg-list');if(!list)return;const params=new URLSearchParams({q:explorerState.q,cap:explorerState.cap,ai_free:explorerState.aiFree?'1':'0',selected:explorerState.selected});await window.bmFetchHtml('/api/acorn/packages?format=html&'+params.toString(),{},list,null);const items=list.querySelectorAll('.pkg-item[data-pkg]');if(!items.length)return;let chosen=list.querySelector('.pkg-item.active');if(!chosen){chosen=items[0];chosen.classList.add('active');}explorerState.selected=chosen.getAttribute('data-pkg');await loadPackageDetail(explorerState.selected);}\n",
         "async function loadRuntime(){const el=document.getElementById('footer-runtime');if(!el)return;try{const t0=performance.now();const r=await fetch('/api/runtime');if(!r.ok)throw new Error('runtime');const d=await r.json();const ms=(performance.now()-t0).toFixed(1);el.textContent='Served live by '+d.engine+' in '+ms+' ms — FROM scratch native machine code';}catch(err){console.warn(err);el.textContent='Served live by Bitmunk FROM scratch';}}\n",
         "function bindSite(){",
+        "document.addEventListener('bm:modechange',(e)=>{if(!modeTrackReady)return;const m=e&&e.detail&&e.detail.mode==='agent'?'agent':'human';trackEv('mode_switched',{mode:m});});",
+        "document.addEventListener('click',(e)=>{const t=e.target;if(!t||!t.closest)return;const cp=t.closest('[data-bm-copy],[data-bm-copy-text]');if(cp){trackEv('install_copied',{kind:classifyCopyTarget(cp.getAttribute('data-bm-copy')||'')});return;}const a=t.closest('a[href]');if(a){const target=classifyOutbound(a.getAttribute('href')||'');if(target)trackEv('outbound_click',{target:target});}});",
         "const ed=document.getElementById('gate-editor');if(ed&&!ed.value)ed.value=GATE_PRESETS.comments;",
         "const tn=document.getElementById('t-name');if(tn&&!tn.value)fillTriage(TRIAGE_PRESETS.billing);",
-        "document.querySelectorAll('#gate-presets .chip-btn[data-gate]').forEach((b)=>b.addEventListener('click',()=>{document.querySelectorAll('#gate-presets .chip-btn[data-gate]').forEach((x)=>x.classList.toggle('active',x===b));if(ed)ed.value=GATE_PRESETS[b.dataset.gate]||'';runCheck();}));",
-        "document.getElementById('btn-run-check')?.addEventListener('click',runCheck);",
+        "document.querySelectorAll('#gate-presets .chip-btn[data-gate]').forEach((b)=>b.addEventListener('click',()=>{document.querySelectorAll('#gate-presets .chip-btn[data-gate]').forEach((x)=>x.classList.toggle('active',x===b));if(ed)ed.value=GATE_PRESETS[b.dataset.gate]||'';runCheck(true);}));",
+        "document.getElementById('btn-run-check')?.addEventListener('click',()=>{runCheck(true);});",
         "document.getElementById('btn-toggle-gate-json')?.addEventListener('click',(e)=>{const pre=document.getElementById('gate-raw-json');if(!pre)return;const hidden=pre.classList.toggle('hidden');e.currentTarget.textContent=hidden?'View JSON':'Hide JSON';if(!hidden&&ed)refreshJson('/api/demo/check',{code:ed.value},pre);});",
-        "document.querySelectorAll('#triage-presets .chip-btn[data-preset]').forEach((b)=>b.addEventListener('click',()=>{document.querySelectorAll('#triage-presets .chip-btn[data-preset]').forEach((x)=>x.classList.toggle('active',x===b));const p=TRIAGE_PRESETS[b.dataset.preset];if(!p)return;fillTriage(p);runTriage();}));",
-        "document.getElementById('btn-run-triage')?.addEventListener('click',runTriage);",
+        "document.querySelectorAll('#triage-presets .chip-btn[data-preset]').forEach((b)=>b.addEventListener('click',()=>{document.querySelectorAll('#triage-presets .chip-btn[data-preset]').forEach((x)=>x.classList.toggle('active',x===b));const p=TRIAGE_PRESETS[b.dataset.preset];if(!p)return;fillTriage(p);runTriage(true);}));",
+        "document.getElementById('btn-run-triage')?.addEventListener('click',()=>{runTriage(true);});",
         "document.getElementById('btn-toggle-triage-json')?.addEventListener('click',(e)=>{const pre=document.getElementById('triage-raw-json');if(!pre)return;const hidden=pre.classList.toggle('hidden');e.currentTarget.textContent=hidden?'View JSON':'Hide JSON';if(!hidden&&tn)refreshJson('/api/demo/triage',readTriageBody(),pre);});",
         "let timer=null;document.getElementById('pkg-search')?.addEventListener('input',(e)=>{explorerState.q=e.target.value;clearTimeout(timer);timer=setTimeout(loadPackages,160);});",
         "document.getElementById('pkg-ai-free')?.addEventListener('change',(e)=>{explorerState.aiFree=e.target.checked;loadPackages();});",
         "document.querySelectorAll('#cap-filters .chip-btn[data-cap]').forEach((b)=>b.addEventListener('click',()=>{document.querySelectorAll('#cap-filters .chip-btn[data-cap]').forEach((x)=>x.classList.toggle('active',x===b));explorerState.cap=b.dataset.cap;loadPackages();}));",
         "document.getElementById('pkg-list')?.addEventListener('click',(e)=>{const btn=e.target.closest('.pkg-item[data-pkg]');if(!btn)return;document.querySelectorAll('#pkg-list .pkg-item').forEach((x)=>x.classList.toggle('active',x===btn));loadPackageDetail(btn.getAttribute('data-pkg'));});",
-        "document.getElementById('pkg-detail')?.addEventListener('click',(e)=>{if(e.target.closest('#btn-verify-pkg')){runPolicyVerify();return;}if(e.target.closest('#btn-tamper-hash')){const inp=document.getElementById('verify-hash');if(inp){inp.value='0000tampered'+inp.value.slice(12);runPolicyVerify();}}});",
-        "loadRuntime();runCheck();runTriage();loadPackages();",
+        "document.getElementById('pkg-detail')?.addEventListener('click',(e)=>{if(e.target.closest('#btn-verify-pkg')){runPolicyVerify(true);return;}if(e.target.closest('#btn-tamper-hash')){const inp=document.getElementById('verify-hash');if(inp){inp.value='0000tampered'+inp.value.slice(12);runPolicyVerify(true);}}});",
+        "modeTrackReady=true;loadRuntime();runCheck(false);runTriage(false);loadPackages();",
         "}\n",
         "if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',bindSite);}else{bindSite();}\n",
     ]);
@@ -60,10 +66,17 @@ pub fn client_core_js() -> Str {
     return bm_web_kit.client.web_kit_client_js() + "\n" + cj_presets_js() + cj_controller_js();
 }
 
-test "client_core_js embeds web_kit runtime and delegates fragments to server HTML routes" {
+test "client_core_js embeds web_kit runtime, guarded Umami hooks, and server HTML delegation" {
     let js = client_core_js();
     assert(js.contains("window.bmFetchHtml"));
     assert(js.contains("window.bmSetMode="));
+    assert(js.contains("window.umami&&typeof window.umami.track==='function'"));
+    assert(js.contains("install_copied"));
+    assert(js.contains("mode_switched"));
+    assert(js.contains("workbench_run"));
+    assert(js.contains("outbound_click"));
+    assert(js.contains("acorn_verify"));
+    assert(js.contains("acorn_registry"));
     assert(js.contains("/api/demo/check?format=html"));
     assert(js.contains("/api/demo/triage?format=html"));
     assert(js.contains("/api/acorn/packages?format=html&"));

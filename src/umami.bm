@@ -1,0 +1,258 @@
+module site.umami uses { env, net }
+
+@intent("Resolve the Umami upstream base URL from UMAMI_UPSTREAM or default to https://cloud.umami.is")
+pub fn umami_upstream() -> Str {
+    return match env.get("UMAMI_UPSTREAM") {
+        .Some(raw) => {
+            var base = raw.trim();
+            while base.ends_with("/") {
+                base = base.slice(0, base.len() - 1);
+            }
+            let valid = base.starts_with("https://") || base.starts_with("http://");
+            yield if valid && base.len() > 8 { base } else { "https://cloud.umami.is" };
+        },
+        .None => "https://cloud.umami.is",
+    };
+}
+
+@intent("Return true only when UMAMI_WEBSITE_ID is set and UMAMI_SERVER_EVENTS is explicitly enabled")
+pub fn umami_server_events_enabled() -> Bool {
+    if self.telemetry.umami_website_id() == "" {
+        return false;
+    }
+    return match env.get("UMAMI_SERVER_EVENTS") {
+        .Some(v) => {
+            let norm = bm_web_kit.url.to_lower(v.trim());
+            yield norm == "1" || norm == "true" || norm == "yes";
+        },
+        .None => false,
+    };
+}
+
+@intent("Extract sanitized client forwarding IP header without persisting or logging it")
+fn um_client_ip(req: HttpRequest) -> Str {
+    let xff = self.telemetry.read_clean_header(req, "x-forwarded-for", 128);
+    if xff != "" {
+        return xff;
+    }
+    let cf = self.telemetry.read_clean_header(req, "cf-connecting-ip", 64);
+    if cf != "" {
+        return cf;
+    }
+    return self.telemetry.read_clean_header(req, "true-client-ip", 64);
+}
+
+@intent("Build upstream proxy headers for POST /a/api/send forwarding User-Agent, client IP, and cache token")
+pub fn build_send_headers(req: HttpRequest) -> Map<Str, Str> {
+    var hdrs: Map<Str, Str> = Map.new<Str, Str>();
+    hdrs.insert("Content-Type", "application/json");
+    let ua = self.telemetry.read_clean_header(req, "user-agent", 256);
+    if ua != "" {
+        hdrs.insert("User-Agent", ua);
+    }
+    let ip = um_client_ip(req);
+    if ip != "" {
+        hdrs.insert("X-Forwarded-For", ip);
+    }
+    let lang = self.telemetry.read_clean_header(req, "accept-language", 128);
+    if lang != "" {
+        hdrs.insert("Accept-Language", lang);
+    }
+    let cache_tok = self.telemetry.read_clean_header(req, "x-umami-cache", 256);
+    if cache_tok != "" {
+        hdrs.insert("X-Umami-Cache", cache_tok);
+    }
+    return hdrs;
+}
+
+@intent("Proxy the Umami tracker script from <UMAMI_UPSTREAM>/script.js when UMAMI_WEBSITE_ID is configured")
+pub fn handle_umami_script() -> HttpResponse {
+    if self.telemetry.umami_website_id() == "" {
+        return bm_web_kit.http.http_response(404, "application/javascript; charset=utf-8", "");
+    }
+    let script_url = umami_upstream() + "/script.js";
+    return match http.get(script_url) {
+        .Ok(up) => {
+            if up.status >= 200 && up.status < 300 && up.body.trim() != "" {
+                return bm_web_kit.http.http_response_cached(
+                    200,
+                    "application/javascript; charset=utf-8",
+                    "public, max-age=3600, s-maxage=3600",
+                    up.body,
+                );
+            }
+            return bm_web_kit.http.http_response(502, "application/javascript; charset=utf-8", "");
+        },
+        .Err(_) => bm_web_kit.http.http_response(502, "application/javascript; charset=utf-8", ""),
+    };
+}
+
+@intent("Proxy client Umami event beacons from POST /a/api/send to <UMAMI_UPSTREAM>/api/send")
+pub fn handle_umami_send(req: HttpRequest) -> HttpResponse {
+    if self.telemetry.umami_website_id() == "" {
+        return bm_web_kit.http.http_response(204, "application/json; charset=utf-8", "");
+    }
+    let raw_body = Untrusted.validate(req.body).unwrap_or("");
+    if raw_body.len() > 65536 {
+        return bm_web_kit.http.http_response(400, "application/json; charset=utf-8", bm_json.encode.json_error("E_INVALID_PAYLOAD", "telemetry payload too large"));
+    }
+    let valid_body = match bm_json.decode.ensure_json_object(raw_body) {
+        .Ok(clean) => clean,
+        .Err(_) => {
+            return bm_web_kit.http.http_response(400, "application/json; charset=utf-8", bm_json.encode.json_error("E_INVALID_PAYLOAD", "expected JSON object payload"));
+        },
+    };
+    let send_url = umami_upstream() + "/api/send";
+    let hdrs = build_send_headers(req);
+    return match http.request("POST", send_url, hdrs, Bytes.from_str(valid_body)) {
+        .Ok(up) => {
+            let ct_raw = self.telemetry.sanitize_header_val(up.headers.get("content-type").unwrap_or("application/json; charset=utf-8"), 120);
+            let ct = if ct_raw == "" { "application/json; charset=utf-8" } else { ct_raw };
+            return bm_web_kit.http.http_response(up.status, ct, up.body);
+        },
+        .Err(_) => bm_web_kit.http.http_response(204, "application/json; charset=utf-8", ""),
+    };
+}
+
+@intent("Build an Umami /api/send event envelope for server-side agent funnel hits")
+pub fn build_server_event_payload(website_id: Str, path: Str, info: self.telemetry.CallerInfo) -> Str {
+    let data_obj = bm_json.encode.json_object([
+        bm_json.encode.json_kv_str("path", path),
+        bm_json.encode.json_kv_str("caller_class", info.caller_class),
+        bm_json.encode.json_kv_str("agent_family", info.agent_family),
+        bm_json.encode.json_kv_str("mode", info.mode),
+        bm_json.encode.json_kv_str("country", info.country),
+    ]);
+    let payload_obj = bm_json.encode.json_object([
+        bm_json.encode.json_kv_str("hostname", "bitmunk.ai"),
+        bm_json.encode.json_kv_str("language", "en-US"),
+        bm_json.encode.json_kv_str("referrer", ""),
+        bm_json.encode.json_kv_str("screen", "0x0"),
+        bm_json.encode.json_kv_str("title", "agent_funnel"),
+        bm_json.encode.json_kv_str("url", path),
+        bm_json.encode.json_kv_str("website", website_id),
+        bm_json.encode.json_kv_str("name", "agent_funnel"),
+        bm_json.encode.json_kv_raw("data", data_obj),
+    ]);
+    return bm_json.encode.json_object([
+        bm_json.encode.json_kv_str("type", "event"),
+        bm_json.encode.json_kv_raw("payload", payload_obj),
+    ]);
+}
+
+@intent("Optionally forward server-side agent funnel hits to Umami when UMAMI_SERVER_EVENTS=1 with graceful fallback")
+pub fn maybe_forward_agent_event(req: HttpRequest, path: Str, info: self.telemetry.CallerInfo) -> Bool {
+    if !umami_server_events_enabled() {
+        return false;
+    }
+    let wid = self.telemetry.umami_website_id();
+    let payload = build_server_event_payload(wid, path, info);
+    var hdrs: Map<Str, Str> = Map.new<Str, Str>();
+    hdrs.insert("Content-Type", "application/json");
+    hdrs.insert("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+    let ip = um_client_ip(req);
+    if ip != "" {
+        hdrs.insert("X-Forwarded-For", ip);
+    }
+    return match http.request("POST", umami_upstream() + "/api/send", hdrs, Bytes.from_str(payload)) {
+        .Ok(up) => up.status >= 200 && up.status < 300,
+        .Err(_) => false,
+    };
+}
+
+@intent("Mock upstream Umami HTTP handler for offline unit tests")
+fn um_test_upstream(req: HttpRequest) -> HttpResponse {
+    if req.path.contains("/fail/") {
+        return bm_web_kit.http.http_response(503, "text/plain; charset=utf-8", "upstream down");
+    }
+    if req.method == "GET" && req.path.ends_with("/script.js") {
+        return bm_web_kit.http.http_response(200, "application/javascript; charset=utf-8", "window.umami={track:function(){}};");
+    }
+    if req.method == "POST" && req.path.ends_with("/api/send") {
+        let ua = self.telemetry.read_clean_header(req, "user-agent", 128);
+        let xff = self.telemetry.read_clean_header(req, "x-forwarded-for", 64);
+        let body = Untrusted.validate(req.body).unwrap_or("");
+        let out = bm_json.encode.json_object([
+            bm_json.encode.json_kv_str("cache", "tok-1"),
+            bm_json.encode.json_kv_str("ua", ua),
+            bm_json.encode.json_kv_str("xff", xff),
+            bm_json.encode.json_kv_bool("has_website", body.contains("site-uuid-42")),
+        ]);
+        return bm_web_kit.http.http_response(200, "application/json; charset=utf-8", out);
+    }
+    return bm_web_kit.http.http_response(503, "text/plain; charset=utf-8", "upstream down");
+}
+
+test "umami proxy stays dormant when UMAMI_WEBSITE_ID is unset" with mock {
+    env => { "UMAMI_WEBSITE_ID": "" },
+} {
+    assert_eq(umami_upstream(), "https://cloud.umami.is");
+    assert(!umami_server_events_enabled());
+    let s = handle_umami_script();
+    assert_eq(s.status, 404);
+    let p = handle_umami_send(bm_web_kit.http.http_test_req("POST", "/a/api/send", "{\"type\":\"event\"}"));
+    assert_eq(p.status, 204);
+    assert_eq(p.headers.get("cache-control").unwrap_or(""), "no-store");
+    let req = bm_web_kit.http.http_test_req("GET", "/llms.txt", "");
+    assert(!maybe_forward_agent_event(req, "/llms.txt", self.telemetry.classify_caller(req)));
+}
+
+test "umami proxy forwards script.js, /api/send headers, and optional server events" with mock {
+    env => {
+        "UMAMI_WEBSITE_ID": "site-uuid-42",
+        "UMAMI_UPSTREAM": "https://analytics.example.test///",
+        "UMAMI_SERVER_EVENTS": "1",
+    },
+    http => um_test_upstream,
+} {
+    assert_eq(umami_upstream(), "https://analytics.example.test");
+    assert(umami_server_events_enabled());
+    let s = handle_umami_script();
+    assert_eq(s.status, 200);
+    assert_eq(s.headers.get("cache-control").unwrap_or(""), "public, max-age=3600, s-maxage=3600");
+    assert_eq(s.headers.get("content-type").unwrap_or(""), "application/javascript; charset=utf-8");
+    assert(s.body.contains("window.umami"));
+
+    var hdrs: Map<Str, Str> = Map.new<Str, Str>();
+    hdrs.insert("User-Agent", "Mozilla/5.0 Chrome/131.0");
+    hdrs.insert("X-Forwarded-For", "203.0.113.10");
+    hdrs.insert("Accept-Language", "en-US");
+    hdrs.insert("X-Umami-Cache", "prev-tok");
+    let send_req = bm_web_kit.http.http_test_req_hdrs("POST", "/a/api/send", hdrs, "{\"type\":\"event\",\"payload\":{\"website\":\"site-uuid-42\"}}");
+    let built = build_send_headers(send_req);
+    assert_eq(built.get("User-Agent").unwrap_or(""), "Mozilla/5.0 Chrome/131.0");
+    assert_eq(built.get("X-Forwarded-For").unwrap_or(""), "203.0.113.10");
+    assert_eq(built.get("X-Umami-Cache").unwrap_or(""), "prev-tok");
+    let sent = handle_umami_send(send_req);
+    assert_eq(sent.status, 200);
+    assert_eq(sent.headers.get("cache-control").unwrap_or(""), "no-store");
+    assert(sent.body.contains("\"cache\":\"tok-1\""));
+    assert(sent.body.contains("\"ua\":\"Mozilla/5.0 Chrome/131.0\""));
+    assert(sent.body.contains("\"xff\":\"203.0.113.10\""));
+    assert(sent.body.contains("\"has_website\":true"));
+
+    let bad = handle_umami_send(bm_web_kit.http.http_test_req("POST", "/a/api/send", "not-json"));
+    assert_eq(bad.status, 400);
+
+    var agent_hdrs: Map<Str, Str> = Map.new<Str, Str>();
+    agent_hdrs.insert("User-Agent", "Claude-User/1.0");
+    agent_hdrs.insert("CF-Connecting-IP", "198.51.100.7");
+    let agent_req = bm_web_kit.http.http_test_req_hdrs("GET", "/skill.md", agent_hdrs, "");
+    let info = self.telemetry.classify_caller(agent_req);
+    let payload = build_server_event_payload("site-uuid-42", "/skill.md", info);
+    assert(payload.contains("\"agent_family\":\"claude\""));
+    assert(payload.contains("\"name\":\"agent_funnel\""));
+    assert(maybe_forward_agent_event(agent_req, "/skill.md", info));
+}
+
+test "umami script proxy returns 502 on upstream failure" with mock {
+    env => {
+        "UMAMI_WEBSITE_ID": "site-uuid-42",
+        "UMAMI_UPSTREAM": "https://broken.example.test/fail",
+    },
+    http => um_test_upstream,
+} {
+    let s = handle_umami_script();
+    assert_eq(s.status, 502);
+    assert_eq(s.headers.get("cache-control").unwrap_or(""), "no-store");
+}
